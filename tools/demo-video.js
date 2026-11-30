@@ -421,8 +421,8 @@ const SKETCHES = {
 
     // ----- Clue 4: Spot the Difference -----
     await both((frame) => until(frame, '.hud__where', 'Two Windows'));
-    await say('Clue 4 · Spot the Difference', 'The shelves look the same, but three things differ. You each see only your own.', 6000);
     const differences = await workOutDifferences(mark, joy);
+    await say('Clue 4 · Spot the Difference', `The shelves look the same, but ${NUMBER[differences.length]} things differ. You each see only your own.`, 6000);
     await say('Tap it on both phones', 'Describe shelf by shelf. A difference counts once you have both tapped it.', 800);
     for (const [n, index] of differences.entries()) {
       const first = n % 2 ? joy : mark;
