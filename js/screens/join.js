@@ -6,6 +6,7 @@
 
 import { h, locket, setLocket, replaceChildren } from '../dom.js';
 import { cleanName, nameField, nudge } from '../ui.js';
+import { howToButton } from '../howto.js';
 
 // onJoin(name) -> Promise<boolean>: true if this phone got the second seat.
 // onIdentify(seat): this phone belongs to the player already in that seat.
@@ -49,7 +50,8 @@ export function joinScreen({ name, build, onJoin, onIdentify }) {
     );
     const already = h('button', { class: 'btn btn--text', type: 'button', onclick: () => onIdentify('a') },
       `I am ${host} on another phone`);
-    replaceChildren(body, form, already);
+    // New to the game? The video is the first thing offered after joining.
+    replaceChildren(body, form, howToButton('ghost'), already);
   }
 
   function buildChoose(players) {

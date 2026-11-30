@@ -1,13 +1,16 @@
 // Records a captioned demo of Split Clues: two phones side by side playing
 // Episode 1 from the first tap to the last screen, against a local copy of the
-// database (the Firebase emulator). Writes an MP4 that plays on an iPhone.
+// database (the Firebase emulator). Writes an MP4 shaped and captioned to be
+// watched on a phone, plus a JPEG preview picture beside it. The game shows it
+// under "Watch how it works" (media/how-to-play.mp4 and .jpg).
 //
 // Run from the project folder:
 //   firebase emulators:exec --config tests/firebase.json --only database \
 //     --project demo-split-clues "node tools/demo-video.js /path/to/demo.mp4"
 //
 // DEMO_SPEED=0.1 runs it ten times faster, and NO_VIDEO=1 skips the recording,
-// which is handy for checking the script still works.
+// which is handy for checking the script still works. DEMO_PEEK=still.png saves
+// one still from the first clue.
 
 const http = require('http');
 const fs = require('fs');
@@ -18,12 +21,15 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || 'split-clues-demo.mp4');
 const RAW = OUT.replace(/\.mp4$/, '') + '.capture.mp4';
+const POSTER = OUT.replace(/\.mp4$/, '') + '.jpg';
 const EMULATOR = 'http://127.0.0.1:9000/?ns=demo-split-clues-default-rtdb';
 const SPEED = Number(process.env.DEMO_SPEED || 1);
 const VIDEO = !process.env.NO_VIDEO;
-const FPS = 30;
-const SCALE = 1.5;
-const STAGE = { width: 960, height: 1056 };
+const FPS = 24;
+const ZOOM = 2; // the stage is drawn at twice its size and recorded at that size
+const STAGE = { width: 752, height: 1040 };
+const VIEW = { width: STAGE.width * ZOOM, height: STAGE.height * ZOOM };
+const FINAL_WIDTH = 1080;
 const TYPES = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',
@@ -38,39 +44,40 @@ const STAGE_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Split Clues demo</title>
 <style>
   @font-face { font-family: Fraunces; src: url(/fonts/fraunces-latin-soft-normal.woff2) format('woff2'); font-weight: 100 900; }
-  html, body { margin: 0; height: 100%; overflow: hidden; color: #f3e9da; font-family: -apple-system, system-ui, 'Segoe UI', sans-serif; }
-  body { background: radial-gradient(120% 70% at 50% 0%, #3b3159 0%, #1d1930 50%, #15121f 100%); }
-  .stage { width: ${STAGE.width}px; height: ${STAGE.height}px; display: flex; flex-direction: column; align-items: center; padding-top: 22px; box-sizing: border-box; }
-  header { display: flex; align-items: baseline; gap: 14px; height: 44px; }
-  .word { font-family: Fraunces; font-variation-settings: 'SOFT' 100; font-weight: 600; font-size: 31px; }
+  html, body { margin: 0; width: ${VIEW.width}px; height: ${VIEW.height}px; overflow: hidden; background: #15121f; color: #f3e9da; font-family: -apple-system, system-ui, 'Segoe UI', sans-serif; }
+  .stage { position: relative; width: ${STAGE.width}px; height: ${STAGE.height}px; transform: scale(${ZOOM}); transform-origin: 0 0;
+    display: flex; flex-direction: column; align-items: center; padding-top: 16px; box-sizing: border-box;
+    background: radial-gradient(120% 70% at 50% 0%, #3b3159 0%, #1d1930 50%, #15121f 100%); }
+  header { display: flex; align-items: baseline; gap: 10px; height: 34px; }
+  .word { font-family: Fraunces; font-variation-settings: 'SOFT' 100; font-weight: 600; font-size: 28px; }
   .word .a { color: #f4b860; } .word .b { color: #ef9a9a; }
-  .tag { color: #b5a8c6; font-size: 13px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; }
-  .phones { display: flex; gap: 56px; margin-top: 10px; }
-  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  figcaption { font-size: 14px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+  .tag { color: #b5a8c6; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+  .phones { display: flex; gap: 22px; margin-top: 8px; }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  figcaption { font-size: 14px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
   .label-a { color: #f4b860; } .label-b { color: #ef9a9a; }
-  .phone { padding: 13px; border-radius: 58px; background: #0b0910; box-shadow: 0 0 0 2px #3a3350, 0 30px 60px rgba(0,0,0,.55); }
-  .screen { position: relative; width: 390px; height: 760px; border-radius: 46px; overflow: hidden; background: #15121f; }
-  iframe { display: block; width: 390px; height: 760px; border: 0; }
-  .text { position: absolute; top: 14px; left: 12px; right: 12px; padding: 14px 16px; border-radius: 20px;
+  .phone { padding: 8px; border-radius: 46px; background: #0b0910; box-shadow: 0 0 0 2px #3a3350, 0 20px 40px rgba(0,0,0,.55); }
+  .screen { position: relative; width: 340px; height: 690px; border-radius: 38px; overflow: hidden; background: #15121f; }
+  iframe { display: block; width: 340px; height: 690px; border: 0; }
+  .text { position: absolute; top: 12px; left: 10px; right: 10px; padding: 12px 14px; border-radius: 18px;
     background: rgba(247,236,216,.97); color: #2a2033; box-shadow: 0 14px 30px rgba(0,0,0,.45);
     transform: translateY(-140%); transition: transform .45s cubic-bezier(.2,.9,.3,1.1); }
   .text.is-in { transform: none; }
-  .text__from { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #6a5c72; }
-  .text__body { margin: 6px 0 8px; font-size: 16px; font-weight: 600; }
-  .text__link { margin: 0; display: inline-block; padding: 8px 12px; border-radius: 12px; background: #2a2033; color: #f7ecd8; font-size: 14px; font-weight: 700; cursor: pointer; }
-  .caption { width: 860px; margin-top: 22px; min-height: 104px; text-align: center; transition: opacity .35s ease; }
+  .text__from { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #6a5c72; }
+  .text__body { margin: 5px 0 8px; font-size: 15px; font-weight: 600; }
+  .text__link { margin: 0; display: inline-block; padding: 7px 11px; border-radius: 11px; background: #2a2033; color: #f7ecd8; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .caption { width: 716px; margin-top: 16px; text-align: center; transition: opacity .35s ease; }
   .caption.is-fading { opacity: 0; }
-  .caption h2 { margin: 0; font-family: Fraunces; font-variation-settings: 'SOFT' 100; font-weight: 600; font-size: 28px; }
-  .caption p { margin: 8px auto 0; max-width: 780px; color: #c9bfd6; font-size: 18px; line-height: 1.42; }
-  .endcard { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  .caption h2 { margin: 0; font-family: Fraunces; font-variation-settings: 'SOFT' 100; font-weight: 600; font-size: 38px; line-height: 1.1; }
+  .caption p { margin: 8px auto 0; color: #ddd3e8; font-size: 27px; line-height: 1.3; }
+  .endcard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
     background: radial-gradient(90% 60% at 50% 40%, #3b3159 0%, #1d1930 55%, #15121f 100%); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
   .endcard.is-in { opacity: 1; }
   .endcard .word { font-size: 72px; }
-  .endcard p { margin: 0; color: #c9bfd6; font-size: 20px; }
+  .endcard p { margin: 0; color: #c9bfd6; font-size: 26px; }
 </style></head>
 <body><div class="stage">
-  <header><span class="word"><span class="a">Split</span> <span class="b">Clues</span></span><span class="tag">a demo on two phones</span></header>
+  <header><span class="word"><span class="a">Split</span> <span class="b">Clues</span></span><span class="tag">how it works</span></header>
   <div class="phones">
     <figure><figcaption class="label-a">Mark's phone</figcaption><div class="phone"><div class="screen"><iframe name="mark" allow="clipboard-write"></iframe></div></div></figure>
     <figure><figcaption class="label-b">Joy's phone</figcaption><div class="phone"><div class="screen">
@@ -79,8 +86,8 @@ const STAGE_HTML = `<!doctype html>
     </div></div></figure>
   </div>
   <div class="caption" id="caption"><h2></h2><p></p></div>
+  <div class="endcard" id="endcard"><span class="word"><span class="a">Split</span> <span class="b">Clues</span></span><p>Made for Mark and Joy</p></div>
 </div>
-<div class="endcard" id="endcard"><span class="word"><span class="a">Split</span> <span class="b">Clues</span></span><p>Made for Mark and Joy</p></div>
 <script>
   window.caption = (title, text) => new Promise((resolve) => {
     const box = document.getElementById('caption');
@@ -97,9 +104,10 @@ const STAGE_HTML = `<!doctype html>
 
 // A soft circle wherever a finger "taps", inside the phones and on the stage.
 function showTaps() {
+  const size = window.top === window ? 88 : 44; // the stage is drawn at twice its size; the phones are inside that
   document.addEventListener('pointerdown', (event) => {
     const dot = document.createElement('div');
-    dot.style.cssText = `position:fixed;left:${event.clientX - 22}px;top:${event.clientY - 22}px;width:44px;height:44px;border-radius:50%;`
+    dot.style.cssText = `position:fixed;left:${event.clientX - size / 2}px;top:${event.clientY - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;`
       + 'background:rgba(255,255,255,.45);box-shadow:0 0 0 2px rgba(255,255,255,.85);pointer-events:none;z-index:2147483647';
     (document.body || document.documentElement).appendChild(dot);
     dot.animate([{ transform: 'scale(.5)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => dot.remove();
@@ -144,14 +152,17 @@ async function startRecording(context, page) {
     last = Buffer.from(data, 'base64');
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: STAGE.width * SCALE, maxHeight: STAGE.height * SCALE });
-  return async () => {
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88, maxWidth: VIEW.width, maxHeight: VIEW.height });
+  const stop = async () => {
     await cdp.send('Page.stopScreencast').catch(() => {});
     fill(performance.now() / 1000);
     encoder.stdin.end();
     await done;
     log(`captured ${written} frames (${(written / FPS).toFixed(1)} s)`);
   };
+  // Seconds into the recording, for picking the preview picture.
+  stop.elapsed = () => (started === null ? 0 : performance.now() / 1000 - started);
+  return stop;
 }
 
 // ---------- Reading each phone (the same way a person would) ----------
@@ -314,7 +325,7 @@ const SKETCHES = {
   const servers = [await serve(), await serve()];
   const [portMark, portJoy] = servers.map((server) => server.address().port);
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: STAGE, deviceScaleFactor: SCALE, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1, serviceWorkers: 'block' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.route(/\/js\/config\.js(\?.*)?$/, (route) => route.fulfill({ contentType: 'text/javascript', body: `export const DATABASE_URL = '${EMULATOR}';` }));
   await context.addInitScript(showTaps);
@@ -365,33 +376,34 @@ const SKETCHES = {
   await easel.setContent(`<body style="margin:0;height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#f4b860,#ef9a9a 55%,#8272a8)">
     <div style="text-align:center;color:#fff;font-family:Georgia,serif">
       <svg width="220" height="200" viewBox="0 0 48 44"><path d="M24 41C10 30 5 22 8 15 11 8 20 7 24 14 28 7 37 8 40 15 43 22 38 30 24 41Z" fill="#fff"/></svg>
-      <div style="font-size:150px;line-height:1">M + J</div><div style="font-size:54px;margin-top:20px">see you soon</div></div></body>`);
+      <div style="font-size:150px;line-height:1">M + J</div><div style="font-size:54px;margin-top:20px">your photo here</div></div></body>`);
   const photo = await easel.screenshot({ type: 'png' });
   await easel.close();
 
   await until(mark, '.screen--title');
   await until(joy, '.screen--title');
-  const stopRecording = VIDEO ? await startRecording(context, page) : async () => {};
+  const stopRecording = VIDEO ? await startRecording(context, page) : Object.assign(async () => {}, { elapsed: () => 0 });
+  let posterAt = 60;
 
   try {
     // ----- Opening -----
-    await say('Split Clues', 'A co-op mystery for two phones. This is a full run of Episode 1, with Mark on the left and Joy on the right.', 4500);
+    await say('Split Clues', 'A co-op mystery for two phones. Here is a full run of Episode 1.', 4500);
 
     // ----- Making a room -----
-    await say('Mark starts a room', 'He types his name and taps "Create our room".', 1200);
+    await say('Mark starts a room', 'He types his name and taps "Create our room".', 1400);
     await tap(mark.locator('.field'), 200, 200);
     await mark.locator('.field').pressSequentially('Mark', { delay: 150 * SPEED });
     await tap(button(mark, 'Create our room'));
     await until(mark, '.headline', 'Waiting for your other half');
     await pause(1500);
-    await say('Then he sends Joy the link', 'One tap opens the share sheet. The same link brings you both back to this room every time, so you only do this once.', 1000);
+    await say('He sends Joy the link', 'The same link opens this room every time after, so you only do this once.', 1000);
     await tap(button(mark, 'Send the invite link'), 300, 900);
     if (await mark.locator('.overlay').count()) await closeSheets([mark]);
     await page.evaluate(() => document.getElementById('text').classList.add('is-in'));
     await pause(2600);
 
     // ----- Joining -----
-    await say('Joy taps the link', 'It opens Split Clues straight into Mark\'s room.', 800);
+    await say('Joy taps the link', 'It opens straight into Mark\'s room.', 1000);
     await tap(page.locator('#invite-link'), 300, 400);
     await page.evaluate(() => document.getElementById('text').classList.remove('is-in'));
     await joy.goto(mark.url().replace(`:${portMark}/`, `:${portJoy}/`));
@@ -401,16 +413,16 @@ const SKETCHES = {
     await joy.locator('.field').pressSequentially('Joy', { delay: 150 * SPEED });
     await tap(button(joy, 'Join Mark'));
     await both((frame) => until(frame, '.headline', 'You are both here'));
-    await say('They\'re both in', 'Each phone shows who is here. If one of you locks your phone or loses signal, the other sees it, and the game picks up where you left off.', 5500);
+    await say('They\'re both in', 'If a phone locks or loses signal, the game picks up right where you left off.', 5000);
 
     // ----- Surprises -----
     const card = (frame) => frame.locator('.story', { hasText: 'Find Your Way Back' });
-    await say('A surprise for the end', 'Before playing, each of you can hide a note or a photo for the other. It only appears on the last screen of the episode.', 1500);
+    await say('A surprise for the end', 'Each of you can hide a note or a photo for the other. It only appears on the last screen.', 1500);
     await tap(card(mark).getByRole('button', { name: 'Leave a surprise for Joy' }));
     await until(mark, '.sheet__title', 'A surprise for Joy');
     await pause(1200);
     await tap(mark.locator('.field--area'), 200, 200);
-    await mark.locator('.field--area').pressSequentially('Three more weeks. I miss you!', { delay: 70 * SPEED });
+    await mark.locator('.field--area').pressSequentially('Example note: only Joy sees this, at the very end.', { delay: 55 * SPEED });
     await pause(500);
     await tap(button(mark, 'Add a photo'), 300, 300);
     await mark.locator('.surprise input[type=file]').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: photo });
@@ -419,37 +431,39 @@ const SKETCHES = {
     await tap(button(mark, 'Save the surprise'));
     await until(mark, '.toast', 'Tucked away');
     await pause(800);
-    await say('Joy leaves one too', 'Neither phone can see the other\'s surprise until the end.', 600);
+    await say('Joy leaves one too', 'Neither of you can see the other\'s until the end.', 800);
     await tap(card(joy).getByRole('button', { name: 'Leave a surprise for Mark' }));
     await until(joy, '.sheet__title', 'A surprise for Mark');
     await tap(joy.locator('.field--area'), 400, 200);
-    await joy.locator('.field--area').pressSequentially('Check under your pillow tonight.', { delay: 55 * SPEED });
+    await joy.locator('.field--area').pressSequentially('Example: Mark sees this at the end.', { delay: 55 * SPEED });
     await tap(button(joy, 'Save the surprise'));
     await until(joy, '.toast', 'Tucked away');
     await pause(1800);
 
     // ----- The episode -----
-    await say('Episode 1: Find Your Way Back', 'Six clues, about 25 minutes. Either of you taps Play and both phones follow.', 1500);
+    await say('Episode 1: Find Your Way Back', 'Six clues, about 25 minutes. Either of you taps Play, and both phones follow.', 2000);
     await tap(card(mark).getByRole('button', { name: 'Play' }));
     await both((frame) => until(frame, '.curtain__title', 'Find Your Way Back'));
-    await say('It opens with a little story', 'Then either of you taps Begin. The timer starts now.', 6000);
+    await say('It opens with a little story', 'Either of you taps Begin, and the timer starts.', 6000);
     await tap(button(joy, 'Begin'));
     await both((frame) => until(frame, '.hud__where', 'The Garden Gate'));
     await pause(800);
 
     // ----- Clue 1: Code Lock -----
     let roles = await holders();
-    await say('Clue 1 · Code Lock', `${NAMES.get(roles.lock)} has the LOCK: four symbols and a keypad. ${NAMES.get(roles.key)} has the KEY, a card that turns symbols into numbers. Neither of you can open it alone.`, 6500);
+    await say('Clue 1 · Code Lock', `${NAMES.get(roles.lock)} has the LOCK: symbols and a keypad. ${NAMES.get(roles.key)} has the KEY card. Neither can open it alone.`, 6500);
+    posterAt = stopRecording.elapsed() + 3;
+    if (process.env.DEMO_PEEK) await page.screenshot({ path: process.env.DEMO_PEEK }); // a still, for checking the look
     let lock = await lockCode(roles.lock, roles.key);
     const wrong = String((Number(lock.code) + 2222) % 10000).padStart(4, '0');
-    await say('Describe, translate, type', `"First one is a ${lock.first}." "That's a ${lock.firstDigit}." Every digit shows up on both phones as it is typed.`, 600);
+    await say('Describe, translate, type', `"First one is a ${lock.first}." "That's a ${lock.firstDigit}." Digits show on both phones.`, 1200);
     await typeDigits(roles.lock, wrong.slice(0, 3));
     await pause(900);
     await typeDigits(roles.lock, wrong.slice(3));
     await tap(button(roles.lock, 'Try the code'), 500, 0);
     await both((frame) => until(frame, '.toast', 'Wrong code'));
     await say('A wrong code costs a life', 'On both phones at once. Each clue has three lives.', 3000);
-    await say('Stuck? Ask for a hint', 'Either of you can tap Hint. It opens on both phones, so you\'re always looking at the same nudge.', 600);
+    await say('Stuck? Tap Hint', 'The hint opens on both phones, so you both see the same nudge.', 600);
     await tap(button(roles.key, 'Hint'));
     await tap(button(roles.key, 'Show a hint'), 700, 0);
     await both((frame) => until(frame, '.hints li'));
@@ -459,15 +473,15 @@ const SKETCHES = {
     await typeDigits(roles.lock, lock.code);
     await tap(button(roles.lock, 'Try the code'), 600, 0);
     await both((frame) => until(frame, '.curtain__title', 'Unlocked'));
-    await say('Unlocked!', 'The lock springs open on both phones at the same moment, and the story moves on.', 5000);
+    await say('Unlocked!', 'It opens on both phones at the same moment, and the story moves on.', 5000);
     await tap(button(roles.key, 'Next clue'));
 
     // ----- Clue 2: Map Directions -----
     await both((frame) => until(frame, '.hud__where', 'The Marsh'));
     roles = await holders();
-    await say('Clue 2 · Map Directions', `This time ${NAMES.get(roles.map)} has the MAP, with the treasure and the bogs. ${NAMES.get(roles.compass)} has the COMPASS: a blank map and a marker to move. The halves swap every round.`, 6500);
+    await say('Clue 2 · Map Directions', `The halves swap every round. ${NAMES.get(roles.map)} has the MAP. ${NAMES.get(roles.compass)} moves the marker on a blank one.`, 6500);
     const steps = await mapRoute(roles.map);
-    await say(`"${directions(steps)}"`, 'Stepping into a bog costs a life, so the map holder picks a way around them. Both phones see the marker move.', 800);
+    await say(`"${directions(steps)}"`, 'Stepping in a bog costs a life, so the map holder steers around them.', 1000);
     for (const direction of steps) await tap(button(roles.compass, `Move ${direction}`), 520, 0);
     await tap(button(roles.compass, 'Dig here'), 900, 0);
     await both((frame) => until(frame, '.curtain__title', 'Treasure found'));
@@ -477,9 +491,9 @@ const SKETCHES = {
     // ----- Clue 3: Color Wires -----
     await both((frame) => until(frame, '.hud__where', 'The Signal Box'));
     roles = await holders();
-    await say('Clue 3 · Color Wires', `${NAMES.get(roles.wires)} describes the panel. ${NAMES.get(roles.rulebook)} has the RULEBOOK and works down it to the first rule that is true.`, 6500);
+    await say('Clue 3 · Color Wires', `${NAMES.get(roles.wires)} describes the panel. ${NAMES.get(roles.rulebook)} finds the first rule that is true.`, 6000);
     const wire = await wireToCut(roles.wires, roles.rulebook);
-    await say(`"Rule ${wire.line + 1} is true. Cut wire ${wire.cut + 1}."`, 'Tapping a wire puts the cutters on it, and the rulebook phone sees which one, so you can double-check before cutting.', 800);
+    await say(`"Rule ${wire.line + 1} is true. Cut wire ${wire.cut + 1}."`, 'The rulebook phone sees which wire the cutters are on before anything is cut.', 1000);
     await tap(roles.wires.getByRole('button', { name: `Wire ${wire.cut + 1}`, exact: true }), 600, 0);
     await pause(2500);
     await tap(button(roles.wires, `Cut wire ${wire.cut + 1}`), 400, 0);
@@ -489,11 +503,11 @@ const SKETCHES = {
 
     // ----- Clue 4: Spot the Difference -----
     await both((frame) => until(frame, '.hud__where', 'Two Windows'));
-    await say('Clue 4 · Spot the Difference', 'Both shelves look the same, but three things are different. Each of you only sees your own, so you describe them to each other.', 6500);
+    await say('Clue 4 · Spot the Difference', 'The shelves look the same, but three things differ. You each see only your own.', 6000);
     const looks = (frame) => frame.locator('.spot__cell').evaluateAll((cells) => cells.map((cell) => cell.dataset.look));
     const [left, right] = [await looks(mark), await looks(joy)];
     const differences = left.map((look, i) => (look === right[i] ? -1 : i)).filter((i) => i >= 0);
-    await say('A difference counts once you\'ve both tapped it', 'Go shelf by shelf: one of you describes each thing, the other says "same" or "different".', 600);
+    await say('Tap it on both phones', 'Describe shelf by shelf. A difference counts once you have both tapped it.', 800);
     for (const [n, index] of differences.entries()) {
       const first = n % 2 ? joy : mark;
       await tap(first.locator(`.spot__cell[data-index="${index}"]`), 900, 0);
@@ -508,7 +522,7 @@ const SKETCHES = {
     // ----- Clue 5: Describe and Draw -----
     await both((frame) => until(frame, '.hud__where', 'A Postcard'));
     roles = await holders();
-    await say('Clue 5 · Describe and Draw', `${NAMES.get(roles.picture)} describes a picture. ${NAMES.get(roles.pencil)} draws it from the description alone. No lives on this one: it's just for laughs.`, 6000);
+    await say('Clue 5 · Describe and Draw', `${NAMES.get(roles.picture)} describes a picture and ${NAMES.get(roles.pencil)} draws it. No lives here: it's for laughs.`, 6000);
     const subject = await roles.picture.locator('.sketch__original svg').getAttribute('data-picture');
     const box = await roles.pencil.locator('.sketch__canvas').boundingBox();
     const wobble = () => (Math.random() - 0.5) * 0.012;
@@ -539,7 +553,7 @@ const SKETCHES = {
     await both((frame) => until(frame, '.hud__where', 'The Last Door'));
     roles = await holders();
     lock = await lockCode(roles.lock, roles.key);
-    await say('Clue 6 · The Last Door', `A harder lock. There's a lamp that only ${NAMES.get(roles.lock)} can see, and its colour decides which rule on ${NAMES.get(roles.key)}'s card to use.`, 6500);
+    await say('Clue 6 · The Last Door', `A lamp only ${NAMES.get(roles.lock)} can see decides which rule on ${NAMES.get(roles.key)}'s card to use.`, 6000);
     await say(`"The lamp is ${lock.lamp}."`, 'Then the same as before: describe, translate, type.', 600);
     await typeDigits(roles.lock, lock.code);
     await tap(button(roles.lock, 'Try the code'), 600, 0);
@@ -549,7 +563,7 @@ const SKETCHES = {
 
     // ----- The ending -----
     await both((frame) => until(frame, '.curtain__title', 'You found each other'));
-    await say('You found each other', 'The two halves of the locket close, and your time is saved as your best for this episode.', 4500);
+    await say('You found each other', 'The locket closes, and your time is saved as your best.', 4500);
     await say('And finally, the surprises', 'Each of you sees what the other left.', 600);
     await both((frame) => frame.locator('.gift:not([hidden])').waitFor({ timeout: 10000 }));
     await joy.locator('.gift__photo:not([hidden])').waitFor({ timeout: 10000 });
@@ -558,7 +572,7 @@ const SKETCHES = {
     await pause(7000);
 
     // ----- Close -----
-    await say('That\'s Split Clues', 'Episode 2, The Lighthouse, and practice rounds for each puzzle are waiting in the room.', 4000);
+    await say('That\'s Split Clues', 'Episode 2 and practice rounds for each puzzle are waiting in the room.', 4000);
     await page.evaluate(() => document.getElementById('endcard').classList.add('is-in'));
     await pause(3500);
   } finally {
@@ -570,12 +584,16 @@ const SKETCHES = {
   if (VIDEO) {
     log('making the final video…');
     await new Promise((resolve, reject) => {
-      const final = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', RAW, '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-tune', 'animation',
-        '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT], { stdio: 'inherit' });
+      const final = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', RAW, '-vf', `scale=${FINAL_WIDTH}:-2:flags=lanczos`,
+        '-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT], { stdio: 'inherit' });
       final.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}`))));
     });
+    await new Promise((resolve, reject) => {
+      const still = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-ss', posterAt.toFixed(2), '-i', OUT, '-frames:v', '1', '-q:v', '4', POSTER], { stdio: 'inherit' });
+      still.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}`))));
+    });
     fs.unlinkSync(RAW);
-    log(`saved ${OUT} (${(fs.statSync(OUT).size / 1048576).toFixed(1)} MB)`);
+    log(`saved ${OUT} (${(fs.statSync(OUT).size / 1048576).toFixed(1)} MB) and ${path.basename(POSTER)}`);
   }
 })().catch((error) => {
   console.error(error);

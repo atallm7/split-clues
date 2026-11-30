@@ -19,6 +19,9 @@ Play it at https://atallm7.github.io/split-clues/
   It is stored beside the room, and a phone only fetches its partner's
   surprise on the last screen of a finished episode.
 - `js/sound.js` makes the optional sound effects (off by default).
+- `js/howto.js` is the "Watch how it works" screen: the demo video in
+  `media/how-to-play.mp4` (with `media/how-to-play.jpg` as its preview) and a
+  short list of what a new player needs to know.
 - `js/store.js` is what a phone remembers between visits (name, room, which
   player it is, and small switches like the timer and sound). The room id also
   lives in the page address, so a Home Screen icon made from inside a room
@@ -56,10 +59,11 @@ puzzles of each type and check every one can be solved from its two halves.
 ## Recording a demo video
 
 `tools/demo-video.js` plays Episode 1 on two phones side by side, with
-captions, against the local emulator, and saves an MP4 (needs ffmpeg):
+captions sized for a phone, against the local emulator, and saves an MP4 and a
+preview picture (needs ffmpeg). To replace the video the game shows:
 
 ```bash
-firebase emulators:exec --config tests/firebase.json --only database --project demo-split-clues "node tools/demo-video.js demo.mp4"
+firebase emulators:exec --config tests/firebase.json --only database --project demo-split-clues "node tools/demo-video.js media/how-to-play.mp4"
 ```
 
 ## Adding an episode

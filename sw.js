@@ -14,6 +14,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // the database is not our business
+  // Videos are fetched in pieces, and Safari will not play one handed over whole.
+  // Leave them to the browser, and keep the 7 MB out of the offline copy.
+  if (request.headers.has('range') || request.destination === 'video' || url.pathname.includes('/media/')) return;
   event.respondWith(networkFirst(request, url));
 });
 

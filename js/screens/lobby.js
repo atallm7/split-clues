@@ -5,6 +5,7 @@ import { isHere, otherSeat } from '../room.js';
 import { openSheet } from '../ui.js';
 import { clock } from '../game/engine.js';
 import { PRACTICE, STORIES } from '../game/episodes.js';
+import { howToButton } from '../howto.js';
 
 // onStart(episodeId) -> Promise<boolean>: true once a run has started.
 // extras (optional): { storyFooter(episode, room) -> node, tip() -> node, settings() -> [buttons] }
@@ -116,6 +117,7 @@ export function lobbyScreen({ seat, build, onInvite, onCopy, onStart, onLeave, e
       )),
       h('button', { class: STORIES.length ? 'btn btn--ghost' : 'btn btn--primary', type: 'button', disabled: state !== 'together', onclick: openPractice },
         'Practice a puzzle'),
+      h('div', { class: 'stack' }, howToButton('text')),
     );
   }
 

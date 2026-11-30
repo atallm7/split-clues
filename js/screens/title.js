@@ -2,6 +2,7 @@
 
 import { h, locket } from '../dom.js';
 import { cleanName, nameField, nudge } from '../ui.js';
+import { howToButton } from '../howto.js';
 
 // onCreate(name) -> Promise<boolean>: true once the room exists.
 export function titleScreen({ name, build, onCreate }) {
@@ -44,7 +45,7 @@ export function titleScreen({ name, build, onCreate }) {
     ),
     form,
     h('footer', { class: 'foot' },
-      h('p', { class: 'foot__note' }, 'Got a link from your partner? Just open it.'),
+      howToButton('text'),
       h('p', { class: 'foot__build' }, build),
     ),
   );

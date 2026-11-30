@@ -16,9 +16,14 @@ const TYPES = {
 (async () => {
   let online = true;
   let marker = 'first';
+  let rangeSeen = null;
   const server = http.createServer((req, res) => {
     if (!online) return req.socket.destroy();
     const pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (pathname.startsWith('/media/')) {
+      rangeSeen = req.headers.range || 'none';
+      return res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Range': 'bytes 0-3/4' }).end('abcd');
+    }
     const file = path.join(ROOT, pathname === '/' ? 'index.html' : pathname);
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       return res.writeHead(404).end('not found');
@@ -58,6 +63,9 @@ const TYPES = {
   marker = 'second';
   await page.reload();
   expect('a new version shows on the very next reload', (await marked()) === '"second"', await marked());
+
+  await page.evaluate(() => fetch('media/how-to-play.mp4', { headers: { Range: 'bytes=0-3' } }).then((reply) => reply.text()));
+  expect('videos are left to the browser, so they can be fetched in pieces', rangeSeen === 'bytes=0-3', rangeSeen);
 
   online = false;
   await page.reload();

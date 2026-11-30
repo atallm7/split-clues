@@ -371,6 +371,68 @@ ul { list-style: none; }
 .actions__row { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; }
 .actions__row .btn--text { padding-left: 10px; padding-right: 10px; }
 
+/* ---------- How it works ---------- */
+
+.howto-button { gap: 8px; }
+.howto-button svg { flex: none; width: 20px; height: 20px; }
+.howto-button svg circle { fill: var(--amber); }
+.howto-button svg path { fill: var(--ink); }
+.howto-button__time { margin-left: 2px; color: var(--mist); font-size: 13px; font-weight: 600; text-decoration: none; }
+.btn--text.howto-button { text-decoration: none; color: var(--cream); }
+.btn--text.howto-button .howto-button__time::before { content: '· '; }
+.btn--ghost.howto-button .howto-button__time::before { content: '· '; }
+.card .btn--text.howto-button, .sheet .btn--text.howto-button { color: var(--ink); }
+
+.howto {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background:
+    radial-gradient(90% 50% at 50% 0%, rgba(244, 184, 96, 0.14) 0%, rgba(244, 184, 96, 0) 70%),
+    rgba(21, 18, 31, 0.98);
+  animation: fade-in 0.2s ease both;
+}
+.howto.is-leaving { animation: fade-out 0.22s ease both; }
+.howto__inner {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 22px) var(--gutter) calc(var(--safe-bottom) + 24px);
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.howto__title {
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 100;
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.1;
+}
+.howto__frame {
+  aspect-ratio: 752 / 1040;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0b0910;
+  box-shadow: 0 0 0 2px rgba(243, 233, 218, 0.14), 0 16px 36px rgba(0, 0, 0, 0.5);
+}
+.howto__video { display: block; width: 100%; height: 100%; object-fit: contain; background: #0b0910; }
+.howto__note { color: var(--mist); font-size: 13px; }
+.howto__heading {
+  margin: 8px 0 0;
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 100;
+  font-weight: 600;
+  font-size: 22px;
+  text-align: left;
+}
+.howto__points { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; text-align: left; font-size: 16px; line-height: 1.4; }
+.howto__points li { padding-left: 16px; position: relative; color: var(--cream); }
+.howto__points li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 7px; height: 7px; border-radius: 50%; background: var(--rose); }
+.howto__points strong { color: var(--amber); }
+.howto .btn { margin-top: 8px; }
+
 /* ---------- Writing a surprise ---------- */
 
 .surprise { display: grid; gap: 10px; }
@@ -1280,7 +1342,8 @@ ul { list-style: none; }
 
 /* ---------- Footer ---------- */
 
-.foot { text-align: center; display: grid; gap: 4px; }
+.foot { text-align: center; display: grid; gap: 4px; justify-items: center; }
+.foot .howto-button { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
 .foot__note { color: var(--mist); font-size: 15px; }
 .foot__build { color: var(--mist); opacity: 0.55; font-size: 12px; letter-spacing: 0.04em; }
 
@@ -1442,6 +1505,8 @@ ul { list-style: none; }
   .rulecard__lead { font-size: 13px; }
   .rules { gap: 5px; }
   .rule { font-size: 14px; line-height: 1.25; }
+  .stack { gap: 4px; }
+  .btn--small.howto-button { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
 
   .mapside, .compass { gap: 8px; }
   .mapframe { padding: 6px; }

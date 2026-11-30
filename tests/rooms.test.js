@@ -13,6 +13,7 @@ const { begin, sees, shot, fits, setVisible, readRoom } = require('./helpers');
   let invite = '';
 
   await check('title screen shows', () => sees(mark, '.title', /Split\s+Clues/));
+  await check('the first screen offers the how-it-works video', () => sees(mark, '.screen--title .howto-button', /Watch how it works/));
   await shot(mark, 'rooms-01-title');
   await check('title screen fits small and large iPhones', () => fits(mark));
   await check('an empty name is refused', async () => {
@@ -39,6 +40,25 @@ const { begin, sees, shot, fits, setVisible, readRoom } = require('./helpers');
   let joy = await joyPhone.open(invite);
 
   await check('the link shows who invited', () => sees(joy, '.headline', /Mark invited you/));
+  await check('a new player is offered the video and what they need to know', async () => {
+    await joy.getByRole('button', { name: /Watch how it works/ }).click();
+    await sees(joy, '.howto__title', /One mystery, two phones/);
+    const video = joy.locator('.howto__video');
+    if ((await video.getAttribute('src')) !== 'media/how-to-play.mp4') throw new Error('the video is missing');
+    if ((await video.getAttribute('poster')) !== 'media/how-to-play.jpg') throw new Error('the preview picture is missing');
+    if ((await video.getAttribute('playsinline')) === null) throw new Error('the video would jump to full screen on an iPhone');
+    if ((await joy.locator('.howto__points li').count()) !== 6) throw new Error('not six points');
+    await sees(joy, '.howto__points', /You each see half\.[\s\S]+Three lives per clue\.[\s\S]+Surprises\./);
+    for (const file of ['media/how-to-play.mp4', 'media/how-to-play.jpg']) {
+      const reply = await fetch(new URL(file, base));
+      if (!reply.ok) throw new Error(`${file} is not there`);
+    }
+    await shot(joy, 'rooms-03b-howto');
+    await fits(joy, { scroll: true });
+    await joy.getByRole('button', { name: 'Got it' }).click();
+    await joy.waitForSelector('.howto', { state: 'detached', timeout: 3000 });
+    await sees(joy, '.headline', /Mark invited you/);
+  });
   await shot(joy, 'rooms-03-invited');
   await check('join screen fits small and large iPhones', () => fits(joy));
   await check('joining puts both phones in the room together', async () => {
