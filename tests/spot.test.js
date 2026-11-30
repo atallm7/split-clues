@@ -25,8 +25,8 @@ async function compare(mark, joy) {
   console.log('\nSpot the Difference: level 1');
   await check('starting puts both phones on the first pair of shelves', async () => {
     await startPractice(mark, 'Spot the Difference');
-    await sees(mark, '.hud__where', /Spot the Difference · 1 of 3/i);
-    await sees(joy, '.hud__where', /Spot the Difference · 1 of 3/i);
+    await sees(mark, '.hud__where', /Spot the Difference · 1 of 5/i);
+    await sees(joy, '.hud__where', /Spot the Difference · 1 of 5/i);
   });
   await check('one phone has picture A and the other has picture B', async () => {
     const roles = [await roleOf(mark), await roleOf(joy)].sort().join(',');
@@ -87,14 +87,15 @@ async function compare(mark, joy) {
     await sees(joy, '.curtain__title', /All spotted/);
   });
 
-  for (const [level, size] of [[2, 12], [3, 16]]) {
+  for (const [level, size, wanted] of [[2, 12, 3], [3, 16, 3], [4, 20, 4], [5, 25, 5]]) {
     console.log(`\nSpot the Difference: level ${level}`);
-    await check(`level ${level} has ${size} things, three different, fits, and can be finished`, async () => {
+    await check(`level ${level} has ${size} things, ${wanted} different, fits, and can be finished`, async () => {
       await joy.getByRole('button', { name: 'Next clue' }).click();
-      await sees(mark, '.hud__where', new RegExp(`${level} of 3`, 'i'));
-      await sees(joy, '.hud__where', new RegExp(`${level} of 3`, 'i'));
+      await sees(mark, '.hud__where', new RegExp(`${level} of 5`, 'i'));
+      await sees(joy, '.hud__where', new RegExp(`${level} of 5`, 'i'));
       found = await compare(mark, joy);
-      if (found.size !== size || found.differ.length !== 3) throw new Error(`${found.size} things, ${found.differ.length} differ`);
+      if (found.size !== size || found.differ.length !== wanted) throw new Error(`${found.size} things, ${found.differ.length} differ`);
+      await sees(mark, '.spot__count', new RegExp(`Found together: 0 of ${wanted}`, 'i'));
       await shot(mark, `spot-mark-level${level}`);
       await shot(joy, `spot-joy-level${level}`);
       await fits(mark);
@@ -110,8 +111,8 @@ async function compare(mark, joy) {
 
   await check('Finish ends the run on both phones', async () => {
     await mark.getByRole('button', { name: 'Finish' }).click();
-    await sees(mark, '.curtain__title', /All 3 solved/);
-    await sees(joy, '.curtain__title', /All 3 solved/);
+    await sees(mark, '.curtain__title', /All 5 solved/);
+    await sees(joy, '.curtain__title', /All 5 solved/);
     await mark.getByRole('button', { name: 'Back to the room' }).click();
     await sees(joy, '.headline', /You are both here/);
     if ((await readRoom(invite)).game) throw new Error('the finished run is still saved in the room');

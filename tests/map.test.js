@@ -1,8 +1,9 @@
-// Plays all four Map Directions levels on two pretend iPhones, the way two
+// Plays all seven Map Directions levels on two pretend iPhones, the way two
 // people would: planning a route on the map phone and tapping it out on the
 // compass phone. Run with tests/run.sh.
 
 const { begin, sees, shot, fits, readRoom, startPractice, byHalf, livesLeft } = require('./helpers');
+const { solveCurrent, workOutWalk } = require('./solvers');
 
 const SIDES = ['up', 'right', 'down', 'left'];
 const COMPASS = ['north', 'east', 'south', 'west'];
@@ -76,8 +77,8 @@ async function waitForPin(page, selector, cell) {
   console.log('\nMap Directions: level 1');
   await check('starting puts both phones on the first map', async () => {
     await startPractice(mark, 'Map Directions');
-    await sees(mark, '.hud__where', /Map Directions · 1 of 4/i);
-    await sees(joy, '.hud__where', /Map Directions · 1 of 4/i);
+    await sees(mark, '.hud__where', /Map Directions · 1 of 7/i);
+    await sees(joy, '.hud__where', /Map Directions · 1 of 7/i);
   });
   let table = await byHalf(mark, joy);
   await check('one phone has the map and the other has the compass', async () => {
@@ -124,7 +125,7 @@ async function waitForPin(page, selector, cell) {
   await check('reloading the compass phone keeps the pin where it was', async () => {
     const before = await pinOn(table.map, '.map--full');
     await table.compass.reload();
-    await sees(table.compass, '.hud__where', /1 of 4/i);
+    await sees(table.compass, '.hud__where', /1 of 7/i);
     await table.compass.waitForTimeout(400);
     if ((await pinOn(table.compass, '.map--blank')) !== before) throw new Error('the pin jumped');
   });
@@ -140,8 +141,8 @@ async function waitForPin(page, selector, cell) {
 
   async function nextLevel(n) {
     await table.map.getByRole('button', { name: 'Next clue' }).click();
-    await sees(mark, '.hud__where', new RegExp(`${n} of 4`, 'i'));
-    await sees(joy, '.hud__where', new RegExp(`${n} of 4`, 'i'));
+    await sees(mark, '.hud__where', new RegExp(`${n} of 7`, 'i'));
+    await sees(joy, '.hud__where', new RegExp(`${n} of 7`, 'i'));
     const before = table.holder.map;
     table = await byHalf(mark, joy);
     if (table.holder.map === before) throw new Error('the halves did not swap');
@@ -213,10 +214,60 @@ async function waitForPin(page, selector, cell) {
     await sees(table.map, '.curtain__title', /Treasure found/);
     await sees(table.compass, '.curtain__title', /Treasure found/);
   });
+
+  console.log('\nMap Directions: levels 5 to 7 (expert)');
+  await check('level 5 is a turned 7 by 7 map with nine bogs, fits, and can be solved', async () => {
+    map = await nextLevel(5);
+    if (map.size !== 7 || map.bogs.length !== 9 || map.north === 'up') throw new Error(`size ${map.size}, ${map.bogs.length} bogs, north ${map.north}`);
+    await shot(table.map, 'map-map-level5');
+    await fits(table.map);
+    await fits(table.compass);
+    await solveCurrent(mark, joy);
+    await sees(table.map, '.curtain__title', /Treasure found/);
+  });
+  await check('level 6 is turned and in the dark, fits, and can be solved', async () => {
+    map = await nextLevel(6);
+    if (map.pin || map.north === 'up') throw new Error('the pin shows, or north is up');
+    if ((await table.compass.locator('.map--lantern .map__cell').count()) !== 9) throw new Error('the lantern view is not 3 by 3');
+    await shot(table.map, 'map-map-level6');
+    await shot(table.compass, 'map-compass-level6');
+    await fits(table.map);
+    await fits(table.compass);
+    await solveCurrent(mark, joy);
+    await sees(table.compass, '.curtain__title', /Treasure found/);
+  });
+  await check('level 7 has two crosses on a turned 8 by 8 map in the dark, dug up in order', async () => {
+    map = await nextLevel(7);
+    if (map.size !== 8 || map.pin) throw new Error(`size ${map.size}, pin ${!!map.pin}`);
+    const orders = await table.map.locator('.map__cell[data-kind="treasure"]').evaluateAll((cells) => cells.map((cell) => cell.dataset.order).sort().join(','));
+    if (orders !== '1,2') throw new Error(`crosses numbered ${orders}`);
+    await sees(table.map, '.map__key', /dig up 1, then 2[\s\S]*0 of 2 found/);
+    await sees(table.compass, '.map__progress', /Dug up 0 of 2/);
+    await shot(table.map, 'map-map-level7');
+    await fits(table.map);
+    await fits(table.compass);
+    const legs = await workOutWalk(table.map, table.compass);
+    const walkLeg = async (steps) => {
+      for (const step of steps) {
+        await table.compass.getByRole('button', { name: `Move ${step}` }).click();
+        await table.compass.waitForTimeout(60);
+      }
+    };
+    await walkLeg(legs[0]);
+    await table.compass.getByRole('button', { name: 'Dig here' }).click();
+    await sees(table.compass, '.map__progress', /Dug up 1 of 2/);
+    await sees(table.map, '.map__key', /1 of 2 found/);
+    if ((await table.map.locator('.map__cell.is-dug[data-order="1"]').count()) !== 1) throw new Error('cross 1 is not marked as dug up');
+    if (await table.map.locator('.curtain:not([hidden])').count()) throw new Error('solved after only one cross');
+    await walkLeg(legs[1]);
+    await table.compass.getByRole('button', { name: 'Dig here' }).click();
+    await sees(table.map, '.curtain__title', /Treasure found/);
+    await sees(table.compass, '.curtain__title', /Treasure found/);
+  });
   await check('Finish ends the run on both phones', async () => {
     await table.compass.getByRole('button', { name: 'Finish' }).click();
-    await sees(mark, '.curtain__title', /All 4 solved/);
-    await sees(joy, '.curtain__title', /All 4 solved/);
+    await sees(mark, '.curtain__title', /All 7 solved/);
+    await sees(joy, '.curtain__title', /All 7 solved/);
     await joy.getByRole('button', { name: 'Back to the room' }).click();
     await sees(mark, '.headline', /You are both here/);
     if ((await readRoom(invite)).game) throw new Error('the finished run is still saved in the room');

@@ -1,4 +1,4 @@
-// Plays all five Color Wires levels on two pretend iPhones, the way two people
+// Plays all seven Color Wires levels on two pretend iPhones, the way two people
 // would: reading the panel off one screen and the rulebook off the other.
 // Run with tests/run.sh, which starts a local database emulator first.
 
@@ -15,9 +15,8 @@ async function readPanel(page) {
 // What the RULEBOOK phone shows.
 function readRules(page) {
   return page.locator('.rule').evaluateAll((lines) => lines.map((line) => ({
+    condition: JSON.parse(line.dataset.cond),
     kind: line.dataset.kind,
-    color: line.dataset.color || null,
-    value: line.dataset.value === undefined ? null : line.dataset.value === 'true',
     action: line.dataset.action,
     n: line.dataset.actionN === undefined ? null : Number(line.dataset.actionN),
     actionColor: line.dataset.actionColor || null,
@@ -27,7 +26,8 @@ function readRules(page) {
 // Worked out by hand from the two halves, without the game's own code.
 function isTrue(rule, panel) {
   const colors = panel.wires.map((wire) => wire.color);
-  const count = colors.filter((color) => color === rule.color).length;
+  const howMany = (color) => colors.filter((c) => c === color).length;
+  const count = howMany(rule.color);
   if (rule.kind === 'otherwise') return true;
   if (rule.kind === 'none') return count === 0;
   if (rule.kind === 'one') return count === 1;
@@ -37,6 +37,9 @@ function isTrue(rule, panel) {
   if (rule.kind === 'striped') return panel.wires.some((wire) => wire.striped) === rule.value;
   if (rule.kind === 'lamp') return panel.lamp === rule.value;
   if (rule.kind === 'plate') return (panel.plate % 2 === 1) === rule.value;
+  if (rule.kind === 'at') return colors[rule.n] === rule.color;
+  if (rule.kind === 'more') return count > howMany(rule.than);
+  if (rule.kind === 'and') return isTrue(rule.a, panel) && isTrue(rule.b, panel);
   throw new Error(`unknown rule kind ${rule.kind}`);
 }
 
@@ -52,7 +55,7 @@ function wireFor(rule, panel) {
 async function workOut(table) {
   const panel = await readPanel(table.wires);
   const rules = await readRules(table.rulebook);
-  const line = rules.findIndex((rule) => isTrue(rule, panel));
+  const line = rules.findIndex((rule) => isTrue(rule.condition, panel));
   const cut = wireFor(rules[line], panel);
   if (cut < 0 || cut >= panel.wires.length) throw new Error(`the rules point at wire ${cut + 1}, which is not there`);
   return { panel, rules, line, cut };
@@ -70,8 +73,8 @@ async function cutWire(page, index) {
   console.log('\nColor Wires: level 1');
   await check('starting puts both phones in the first panel', async () => {
     await startPractice(joy, 'Color Wires');
-    await sees(mark, '.hud__where', /Color Wires · 1 of 5/i);
-    await sees(joy, '.hud__where', /Color Wires · 1 of 5/i);
+    await sees(mark, '.hud__where', /Color Wires · 1 of 7/i);
+    await sees(joy, '.hud__where', /Color Wires · 1 of 7/i);
   });
   let table = await byHalf(mark, joy);
   await check('one phone has the wires and the other has the rulebook', async () => {
@@ -136,8 +139,8 @@ async function cutWire(page, index) {
   for (const level of [2, 3, 4]) {
     await check(`level ${level} deals the right panel, fits, and opens`, async () => {
       await table.rulebook.getByRole('button', { name: 'Next clue' }).click();
-      await sees(mark, '.hud__where', new RegExp(`${level} of 5`, 'i'));
-      await sees(joy, '.hud__where', new RegExp(`${level} of 5`, 'i'));
+      await sees(mark, '.hud__where', new RegExp(`${level} of 7`, 'i'));
+      await sees(joy, '.hud__where', new RegExp(`${level} of 7`, 'i'));
       const before = table.holder.wires;
       table = await byHalf(mark, joy);
       if (table.holder.wires === before) throw new Error('the halves did not swap');
@@ -155,7 +158,7 @@ async function cutWire(page, index) {
   console.log('\nColor Wires: level 5 (two panels)');
   await check('level 5 starts on panel 1 of 2', async () => {
     await table.wires.getByRole('button', { name: 'Next clue' }).click();
-    await sees(mark, '.hud__where', /5 of 5/i);
+    await sees(mark, '.hud__where', /5 of 7/i);
     table = await byHalf(mark, joy);
     await sees(table.wires, '.panel__label', /Panel 1 of 2/i);
     await sees(table.rulebook, '.rulebook__label', /Panel 1 of 2/i);
@@ -184,12 +187,55 @@ async function cutWire(page, index) {
     await sees(table.rulebook, '.toast', /Wrong wire\. 2 lives left\./);
     await sees(table.wires, '.panel__label', /Panel 2 of 2/i);
   });
-  await check('the right wire on panel 2 unlocks, and Finish ends the run on both phones', async () => {
+  await check('the right wire on panel 2 unlocks', async () => {
     await cutWire(table.wires, worked.cut);
     await sees(table.rulebook, '.curtain__title', /Clean cut/);
+  });
+
+  console.log('\nColor Wires: levels 6 and 7 (expert)');
+  let kinds = new Set();
+  await check('level 6 has seven wires and six rules, fits, and opens', async () => {
+    await table.rulebook.getByRole('button', { name: 'Next clue' }).click();
+    await sees(mark, '.hud__where', /6 of 7/i);
+    await sees(joy, '.hud__where', /6 of 7/i);
+    table = await byHalf(mark, joy);
+    worked = await workOut(table);
+    if (worked.panel.wires.length !== 7 || worked.rules.length !== 6) throw new Error(`${worked.panel.wires.length} wires, ${worked.rules.length} rules`);
+    worked.rules.forEach((rule) => kinds.add(rule.kind));
+    await shot(table.wires, 'wires-panel-level6');
+    await shot(table.rulebook, 'wires-rules-level6');
+    await fits(table.wires);
+    await fits(table.rulebook);
+    await cutWire(table.wires, worked.cut);
+    await sees(table.rulebook, '.curtain__title', /Clean cut/);
+  });
+  await check('level 7 is three expert panels in a row, each opening the next', async () => {
+    await table.wires.getByRole('button', { name: 'Next clue' }).click();
+    await sees(mark, '.hud__where', /7 of 7/i);
+    await sees(joy, '.hud__where', /7 of 7/i);
+    table = await byHalf(mark, joy);
+    for (let panel = 1; panel <= 3; panel++) {
+      await sees(table.wires, '.panel__label', new RegExp(`Panel ${panel} of 3`, 'i'));
+      await sees(table.rulebook, '.rulebook__label', new RegExp(`Panel ${panel} of 3`, 'i'));
+      worked = await workOut(table);
+      worked.rules.forEach((rule) => kinds.add(rule.kind));
+      if (panel === 2) {
+        await shot(table.rulebook, 'wires-rules-level7');
+        await fits(table.wires);
+        await fits(table.rulebook);
+      }
+      await cutWire(table.wires, worked.cut);
+    }
+    await sees(table.rulebook, '.curtain__title', /Clean cut/);
+  });
+  await check('the expert rulebooks use the new kinds of rule', async () => {
+    const used = ['at', 'more', 'and'].filter((kind) => kinds.has(kind));
+    if (used.length < 2) throw new Error(`only saw ${[...kinds]}`);
+  });
+  await check('Finish ends the run on both phones', async () => {
     await table.rulebook.getByRole('button', { name: 'Finish' }).click();
-    await sees(mark, '.curtain__title', /All 5 solved/);
-    await sees(joy, '.curtain__title', /All 5 solved/);
+    await sees(mark, '.curtain__title', /All 7 solved/);
+    await sees(joy, '.curtain__title', /All 7 solved/);
     await shot(mark, 'wires-finished');
     await mark.getByRole('button', { name: 'Back to the room' }).click();
     await sees(joy, '.headline', /You are both here/);

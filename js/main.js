@@ -24,7 +24,7 @@ import { openSurpriseEditor, surpriseView } from './surprise.js';
 import { play as playSound, soundOn, toggleSound, primeSound } from './sound.js';
 
 // Shown at the bottom of the screen so you can tell which version a phone has loaded.
-const BUILD = 'Build 10 · how it works';
+const BUILD = 'Build 10 · hard mode';
 
 const ROOM_ID = /^[a-z0-9]{20,40}$/;
 const app = document.getElementById('app');

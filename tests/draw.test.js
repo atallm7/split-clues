@@ -28,8 +28,8 @@ const drawn = (page, selector) => page.locator(`${selector} polyline, ${selector
   console.log('\nDescribe and Draw: level 1');
   await check('starting puts both phones in the first round', async () => {
     await startPractice(joy, 'Describe and Draw');
-    await sees(mark, '.hud__where', /Describe and Draw · 1 of 3/i);
-    await sees(joy, '.hud__where', /Describe and Draw · 1 of 3/i);
+    await sees(mark, '.hud__where', /Describe and Draw · 1 of 4/i);
+    await sees(joy, '.hud__where', /Describe and Draw · 1 of 4/i);
   });
   let table = await byHalf(mark, joy);
   await check('one phone has the picture and the other has the pencil', async () => {
@@ -76,7 +76,7 @@ const drawn = (page, selector) => page.locator(`${selector} polyline, ${selector
   await shot(table.pencil, 'draw-02-pencil-level1');
   await check('reloading the pencil phone keeps the drawing', async () => {
     await table.pencil.reload();
-    await sees(table.pencil, '.hud__where', /1 of 3/i);
+    await sees(table.pencil, '.hud__where', /1 of 4/i);
     await table.pencil.waitForSelector('.sketch__canvas polyline');
     if ((await drawn(table.pencil, '.sketch__canvas')) !== 3) throw new Error('lines were lost');
   });
@@ -100,8 +100,8 @@ const drawn = (page, selector) => page.locator(`${selector} polyline, ${selector
   console.log('\nDescribe and Draw: levels 2 and 3');
   await check('level 2 swaps who draws, and Clear wipes the page', async () => {
     await table.picture.getByRole('button', { name: 'Next clue' }).click();
-    await sees(mark, '.hud__where', /2 of 3/i);
-    await sees(joy, '.hud__where', /2 of 3/i);
+    await sees(mark, '.hud__where', /2 of 4/i);
+    await sees(joy, '.hud__where', /2 of 4/i);
     const before = table.holder.pencil;
     table = await byHalf(mark, joy);
     if (table.holder.pencil === before) throw new Error('the same player draws again');
@@ -120,8 +120,8 @@ const drawn = (page, selector) => page.locator(`${selector} polyline, ${selector
   });
   await check('level 3 is a made-up picture of five shapes', async () => {
     await table.pencil.getByRole('button', { name: 'Next clue' }).click();
-    await sees(mark, '.hud__where', /3 of 3/i);
-    await sees(joy, '.hud__where', /3 of 3/i);
+    await sees(mark, '.hud__where', /3 of 4/i);
+    await sees(joy, '.hud__where', /3 of 4/i);
     table = await byHalf(mark, joy);
     if ((await table.picture.locator('.sketch__original svg').getAttribute('data-picture')) !== 'shapes') throw new Error('not the made-up picture');
     if ((await table.picture.locator('.sketch__original svg > g').count()) !== 5) throw new Error('not five shapes');
@@ -129,13 +129,26 @@ const drawn = (page, selector) => page.locator(`${selector} polyline, ${selector
     await fits(table.picture);
     await fits(table.pencil);
   });
-  await check('an empty drawing can still be revealed, and Finish ends the run', async () => {
+  await check('an empty drawing can still be revealed', async () => {
     await table.pencil.getByRole('button', { name: 'Done' }).click();
     await table.pencil.getByRole('button', { name: 'Reveal it' }).click();
     await sees(table.picture, '.curtain__title', /The reveal/);
-    await table.picture.getByRole('button', { name: 'Finish' }).click();
-    await sees(mark, '.curtain__title', /All 3 solved/);
-    await sees(joy, '.curtain__title', /All 3 solved/);
+  });
+  await check('level 4 is eight shapes in three sizes, fits, and Finish ends the run', async () => {
+    await table.picture.getByRole('button', { name: 'Next clue' }).click();
+    await sees(mark, '.hud__where', /4 of 4/i);
+    await sees(joy, '.hud__where', /4 of 4/i);
+    table = await byHalf(mark, joy);
+    if ((await table.picture.locator('.sketch__original svg > g').count()) !== 8) throw new Error('not eight shapes');
+    await shot(table.picture, 'draw-picture-level4');
+    await fits(table.picture);
+    await fits(table.pencil);
+    await table.pencil.getByRole('button', { name: 'Done' }).click();
+    await table.pencil.getByRole('button', { name: 'Reveal it' }).click();
+    await sees(table.picture, '.curtain__title', /The reveal/);
+    await table.pencil.getByRole('button', { name: 'Finish' }).click();
+    await sees(mark, '.curtain__title', /All 4 solved/);
+    await sees(joy, '.curtain__title', /All 4 solved/);
     await mark.getByRole('button', { name: 'Back to the room' }).click();
     await sees(joy, '.headline', /You are both here/);
     if ((await readRoom(invite)).game) throw new Error('the finished run is still saved in the room');

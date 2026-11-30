@@ -23,7 +23,7 @@ async function vault(invite, seat) {
   console.log('\nThe episode in the room');
   await check('the room shows the episode with its length', async () => {
     await sees(mark, '.story', /Episode 1\s+Find Your Way Back/i);
-    await sees(mark, '.story__meta', /6 clues · about 25 minutes/);
+    await sees(mark, '.story__meta', /6 clues · about 35 minutes/);
     await sees(joy, '.story', /Find Your Way Back/);
   });
   await shot(mark, 'story-01-room');

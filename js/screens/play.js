@@ -300,12 +300,22 @@ export function playScreen({ seat, api, extras = {} }) {
     room = latest;
     const game = room.game;
 
-    if (game.v > ENGINE_VERSION) {
+    // Both phones must run the same version, or they would deal different puzzles.
+    if (game.v !== ENGINE_VERSION) {
       if (drawnDeal !== 'stale') {
         drawnDeal = 'stale';
+        const newer = game.v > ENGINE_VERSION;
+        const back = h('button', {
+          class: 'btn btn--primary',
+          type: 'button',
+          onclick: () => api.end().catch(() => toast('That did not go through. Check your connection.')),
+        }, 'Back to the room');
         raiseCurtain('stale',
           h('h2', { class: 'curtain__title' }, 'Time for the new version'),
-          h('p', { class: 'curtain__sub' }, 'Your partner has a newer version of the game. Close this page and open it again.'),
+          h('p', { class: 'curtain__sub' }, newer
+            ? 'Your partner has a newer version of the game. Close this page and open it again.'
+            : 'This run was started on an older version of the game. Go back to the room, make sure you both close and reopen the game, then start again.'),
+          newer ? null : back,
         );
       }
       return;

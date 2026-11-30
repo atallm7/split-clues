@@ -1,15 +1,10 @@
-// Plays all five code locks on two pretend iPhones, the way two people would:
+// Plays all seven code locks on two pretend iPhones, the way two people would:
 // reading the symbols off one screen and the key card off the other.
 // Run with tests/run.sh, which starts a local database emulator first.
 
 const { begin, sees, shot, fits, setVisible, readRoom, startPractice, roleOf, livesLeft } = require('./helpers');
 
-const TWISTS = {
-  asRead: (d) => d,
-  reverse: (d) => [d[3], d[2], d[1], d[0]],
-  plusOne: (d) => d.map((n) => (n === 9 ? 0 : n + 1)),
-  swapEnds: (d) => [d[3], d[1], d[2], d[0]],
-};
+const solvers = require('./solvers');
 
 // Which of the two phones holds which half right now.
 async function halves(mark, joy) {
@@ -19,15 +14,8 @@ async function halves(mark, joy) {
 
 // Works out the code from what each phone shows, and nothing else.
 async function workOutCode(lock, key) {
-  const symbols = await lock.locator('.lock .tiles .tile').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.symbol));
-  const lamp = (await lock.locator('.lamp').count()) ? await lock.locator('.lamp').getAttribute('data-lamp') : null;
-  const legend = Object.fromEntries(await key.locator('.legend__item').evaluateAll((items) => items.map((item) => [item.dataset.symbol, Number(item.dataset.digit)])));
-  let rule = 'asRead';
-  if (await key.locator('.note[data-note="rule"]').count()) rule = await key.locator('.note').getAttribute('data-rule');
-  if (await key.locator('.note[data-note="lamp"]').count()) rule = await key.locator(`.note__row[data-lamp="${lamp}"]`).getAttribute('data-rule');
-  const plain = symbols.map((id) => legend[id]);
-  if (plain.some((digit) => digit === undefined)) throw new Error(`a lock symbol is missing from the key card: ${symbols}`);
-  return { code: TWISTS[rule](plain).join(''), rule, lamp, legendSize: Object.keys(legend).length };
+  const worked = await solvers.workOutCode(lock, key);
+  return { ...worked, rule: worked.steps[0], legendSize: await key.locator('.legend__item').count() };
 }
 
 async function type(lock, digits) {
@@ -35,7 +23,7 @@ async function type(lock, digits) {
 }
 
 const tryIt = (lock) => lock.getByRole('button', { name: 'Try the code' }).click();
-const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0');
+const wrongCode = (code) => code.split('').map((digit) => (Number(digit) + 1) % 10).join('');
 
 (async () => {
   const { check, pairUp, finish } = await begin();
@@ -46,7 +34,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
   await check('the room offers practice puzzles', async () => {
     await sees(mark, '.shelf', /Practice a puzzle/);
     await mark.getByRole('button', { name: 'Practice a puzzle' }).click();
-    await sees(mark, '.picks', /Code Lock\s+5 levels/);
+    await sees(mark, '.picks', /Code Lock\s+7 levels/);
     await mark.getByRole('button', { name: 'Close' }).click();
     await mark.waitForSelector('.overlay', { state: 'detached' });
   });
@@ -54,8 +42,8 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
   await check('room screen is never wider than the phone', () => fits(mark, { scroll: true }));
   await check('one tap puts both phones in the first puzzle', async () => {
     await startPractice(mark, 'Code Lock');
-    await sees(mark, '.hud__where', /Code Lock · 1 of 5/i);
-    await sees(joyPage, '.hud__where', /Code Lock · 1 of 5/i);
+    await sees(mark, '.hud__where', /Code Lock · 1 of 7/i);
+    await sees(joyPage, '.hud__where', /Code Lock · 1 of 7/i);
     await mark.waitForSelector('.overlay', { state: 'detached', timeout: 3000 }); // the practice list closes itself
   });
   await check('one phone has the lock and the other has the key', async () => {
@@ -124,7 +112,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
     await tryIt(first.lock);
     await sees(first.lock, '.curtain__title', /Unlocked/);
     await sees(first.key, '.curtain__title', /Unlocked/, 2000);
-    await sees(first.key, '.curtain__sub', /Clue 1 of 5/);
+    await sees(first.key, '.curtain__sub', /Clue 1 of 7/);
   });
   await shot(first.key, 'play-05-unlocked');
   await check('the unlocked screen fits small and large iPhones', () => fits(first.key));
@@ -132,8 +120,8 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
   console.log('\nLock 2');
   await check('either player can move both phones on', async () => {
     await first.key.getByRole('button', { name: 'Next clue' }).click();
-    await sees(mark, '.hud__where', /2 of 5/i);
-    await sees(joyPage, '.hud__where', /2 of 5/i);
+    await sees(mark, '.hud__where', /2 of 7/i);
+    await sees(joyPage, '.hud__where', /2 of 7/i);
     if (await mark.locator('.curtain:not([hidden])').count()) throw new Error('the curtain is still up');
   });
   await check('the halves swap for the next round, with lives back to three', async () => {
@@ -154,7 +142,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
     await type(now.lock, solved.code.slice(0, 2));
     const before = await roleOf(joyPage);
     await joyPage.reload();
-    await sees(joyPage, '.hud__where', /2 of 5/i);
+    await sees(joyPage, '.hud__where', /2 of 7/i);
     if ((await roleOf(joyPage)) !== before) throw new Error('Joy came back holding the other half');
     now = await halves(mark, joyPage);
     const again = await workOutCode(now.lock, now.key);
@@ -166,7 +154,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
     await joyPage.close();
     await sees(mark, '.role__partner', /Joy stepped away/);
     joyPage = await joyPhone.open(invite);
-    await sees(joyPage, '.hud__where', /2 of 5/i);
+    await sees(joyPage, '.hud__where', /2 of 7/i);
     await sees(mark, '.role__partner', /Joy has the/);
     now = await halves(mark, joyPage);
     await sees(now.lock, '.lock .slots', new RegExp(`^${solved.code[0]}\\s*${solved.code[1]}$`));
@@ -196,7 +184,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
     if ((await livesLeft(mark)) !== 3 || (await livesLeft(joyPage)) !== 3) throw new Error('lives were not reset');
     const after = await halves(mark, joyPage);
     if (after.lockName !== now.lockName) throw new Error('the halves swapped on a retry');
-    await sees(mark, '.hud__where', /2 of 5/i);
+    await sees(mark, '.hud__where', /2 of 7/i);
   });
 
   // Solves the puzzle on the table the way two people would, then moves on.
@@ -211,7 +199,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
     await type(table.lock, worked.code);
     await tryIt(table.lock);
     await sees(table.key, '.curtain__title', /Unlocked/);
-    await sees(table.lock, '.curtain__sub', new RegExp(`Clue ${n} of 5`));
+    await sees(table.lock, '.curtain__sub', new RegExp(`Clue ${n} of 7`));
     return table;
   }
 
@@ -220,7 +208,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
   console.log('\nLocks 3 to 5');
   await check('lock 3 uses mirror-image symbols and opens', async () => {
     await mark.getByRole('button', { name: 'Next clue' }).click();
-    await sees(joyPage, '.hud__where', /3 of 5/i);
+    await sees(joyPage, '.hud__where', /3 of 7/i);
     await solveAndMoveOn(3, async (worked, table) => {
       if (worked.legendSize !== 8) throw new Error(`key card has ${worked.legendSize} symbols`);
       const ids = await table.key.locator('.legend__item').evaluateAll((items) => items.map((item) => item.dataset.symbol));
@@ -229,7 +217,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
   });
   await check('lock 4 has a twist on the key card only, and opens', async () => {
     await joyPage.getByRole('button', { name: 'Next clue' }).click();
-    await sees(mark, '.hud__where', /4 of 5/i);
+    await sees(mark, '.hud__where', /4 of 7/i);
     await solveAndMoveOn(4, async (worked, table) => {
       if (worked.rule === 'asRead') throw new Error('no twist on the key card');
       await sees(table.key, '.note', /One more thing:/);
@@ -239,7 +227,7 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
   let last = null;
   await check('lock 5 has a lamp on the lock and lamp rules on the key card, and opens', async () => {
     await mark.getByRole('button', { name: 'Next clue' }).click();
-    await sees(joyPage, '.hud__where', /5 of 5/i);
+    await sees(joyPage, '.hud__where', /5 of 7/i);
     last = await solveAndMoveOn(5, async (worked, table) => {
       if (!worked.lamp) throw new Error('no lamp on the lock');
       await sees(table.key, '.note', /Ask what colour the lamp is/);
@@ -248,11 +236,37 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
     });
   });
 
+  console.log('\nLocks 6 and 7 (expert)');
+  await check('lock 6 has six symbols, lookalikes on the key card and a twist, and opens', async () => {
+    await last.key.getByRole('button', { name: 'Next clue' }).click();
+    await sees(mark, '.hud__where', /6 of 7/i);
+    await sees(joyPage, '.hud__where', /6 of 7/i);
+    last = await solveAndMoveOn(6, async (worked, table) => {
+      if (worked.code.length !== 6) throw new Error(`the code is ${worked.code.length} digits`);
+      if ((await table.lock.locator('.lock .tiles .tile').count()) !== 6) throw new Error('the lock does not show six symbols');
+      if ((await table.lock.locator('.lock .slot').count()) !== 6) throw new Error('the lock does not have six boxes');
+      if (worked.legendSize !== 16) throw new Error(`the key card has ${worked.legendSize} symbols`);
+      await sees(table.key, '.note', /One more thing:/);
+    });
+  });
+  await check('lock 7 has a lamp and bolts on the lock, two steps on the key card, and opens', async () => {
+    await last.lock.getByRole('button', { name: 'Next clue' }).click();
+    await sees(mark, '.hud__where', /7 of 7/i);
+    await sees(joyPage, '.hud__where', /7 of 7/i);
+    last = await solveAndMoveOn(7, async (worked, table) => {
+      if (!worked.lamp || !worked.bolts || worked.steps.length !== 2) throw new Error(`lamp ${worked.lamp}, ${worked.bolts} bolts, ${worked.steps.length} steps`);
+      if ((await table.lock.locator('.bolt').count()) !== worked.bolts) throw new Error('the bolts drawn do not match');
+      await sees(table.key, '.note', /First, by the colour of the lamp:[\s\S]+Then, by the number of bolts:/);
+      if (await table.key.locator('.bolt, .lamp').count()) throw new Error('the key phone shows the lamp or bolts');
+      if (await table.lock.locator('.note').count()) throw new Error('the lock phone shows the rules');
+    });
+  });
+
   console.log('\nFinishing');
   await check('the last lock offers Finish, and both phones see the result', async () => {
     await last.key.getByRole('button', { name: 'Finish' }).click();
-    await sees(mark, '.curtain__title', /All 5 solved/);
-    await sees(joyPage, '.curtain__title', /All 5 solved/);
+    await sees(mark, '.curtain__title', /All 7 solved/);
+    await sees(joyPage, '.curtain__title', /All 7 solved/);
     await sees(mark, '.tally', /\d+:\d\d\s+your time\s+2\s+hints used/i);
   });
   await shot(mark, 'play-09-finished');
@@ -276,8 +290,8 @@ const wrongCode = (code) => String((Number(code) + 1111) % 10000).padStart(4, '0
     for (let round = 1; round <= 3; round++) {
       for (const page of [mark, joyPage]) await page.getByRole('button', { name: 'Practice a puzzle' }).click();
       await Promise.all([tapStartNow(mark), tapStartNow(joyPage)]);
-      await sees(mark, '.hud__where', /1 of 5/i);
-      await sees(joyPage, '.hud__where', /1 of 5/i);
+      await sees(mark, '.hud__where', /1 of 7/i);
+      await sees(joyPage, '.hud__where', /1 of 7/i);
       const roles = [await roleOf(mark), await roleOf(joyPage)].sort().join(',');
       if (roles !== 'key,lock') throw new Error(`round ${round}: roles are ${roles}`);
       const table = await halves(mark, joyPage);

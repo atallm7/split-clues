@@ -14,7 +14,7 @@ const CHAPTERS = ['The Keeper\'s Desk', 'The Sea Chest', 'Low Tide', 'Signal Fla
   console.log('\nThe Lighthouse');
   await check('the room lists both episodes', async () => {
     await sees(mark, '.shelf', /Episode 1\s+Find Your Way Back[\s\S]+Episode 2\s+The Lighthouse/i);
-    await sees(mark, '.story:nth-of-type(2) .story__meta', /6 clues · about 30 minutes/);
+    await sees(mark, '.story:nth-of-type(2) .story__meta', /6 clues · about 45 minutes/);
   });
   await shot(mark, 'lighthouse-01-room');
   await check('Play and Begin start the first chapter on both phones', async () => {

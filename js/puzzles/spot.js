@@ -1,6 +1,6 @@
 // Spot the Difference.
-// Both phones show a shelf of things that looks almost the same. Three things
-// differ. Nobody can see both shelves, so you describe yours to each other.
+// Both phones show a shelf of things that looks almost the same. A few things
+// differ (three, or up to five on the expert shelves). Nobody can see both shelves, so you describe yours to each other.
 // A difference counts once you have BOTH tapped it. A wrong tap costs a life.
 
 import { h } from '../dom.js';
@@ -10,8 +10,12 @@ const LEVELS = {
   1: { rows: 3, cols: 3, kinds: ['bold'] },
   2: { rows: 3, cols: 4, kinds: ['bold', 'subtle'] },
   3: { rows: 4, cols: 4, kinds: ['subtle'] },
+  // Expert: a crowded shelf of lookalikes, four tiny differences.
+  4: { rows: 4, cols: 5, kinds: ['subtle'], differences: 4, lookalikes: 8 },
+  // Master: twenty-five things made from only six kinds, five tiny differences.
+  5: { rows: 5, cols: 5, kinds: ['subtle'], differences: 5, lookalikes: 6 },
 };
-export const DIFFERENCES = 3;
+export const DIFFERENCES = 3; // on the first three levels
 
 const INK = '#2a2033';
 const PAINT = { amber: '#f4b860', rose: '#ef9a9a', teal: '#7fcbb8', blue: '#6fa8ea', plum: '#8272a8', red: '#e5646e' };
@@ -22,11 +26,17 @@ const paint = (name) => PAINT[name];
 // colour, a flame), "subtle" ones take a careful description (a count, a side).
 export const THINGS = {
   mug: {
-    features: { color: { values: ['amber', 'rose', 'teal', 'blue'], kind: 'bold' }, steam: { values: [true, false], kind: 'bold' } },
-    draw: ({ color, steam }) => `
+    features: {
+      color: { values: ['amber', 'rose', 'teal', 'blue'], kind: 'bold' },
+      steam: { values: [true, false], kind: 'bold' },
+      handle: { values: ['right', 'left'], kind: 'subtle' },
+    },
+    draw: ({ color, steam, handle = 'right' }) => `
       ${steam ? '<path d="M23 20c-3-4 3-6 0-10M32 20c-3-4 3-6 0-10" stroke="#9a8fa8" stroke-width="2.5" fill="none" stroke-linecap="round"/>' : ''}
-      <path d="M40 32h5a6 6 0 0 1 0 14h-5" fill="none" stroke="${paint(color)}" stroke-width="4"/>
-      <rect x="15" y="26" width="26" height="29" rx="5" fill="${paint(color)}"/>`,
+      <g${handle === 'left' ? ' transform="translate(57 0) scale(-1 1)"' : ''}>
+        <path d="M40 32h5a6 6 0 0 1 0 14h-5" fill="none" stroke="${paint(color)}" stroke-width="4"/>
+        <rect x="15" y="26" width="26" height="29" rx="5" fill="${paint(color)}"/>
+      </g>`,
   },
   plant: {
     features: { pot: { values: ['rose', 'amber', 'blue'], kind: 'bold' }, leaves: { values: [2, 3], kind: 'subtle' } },
@@ -138,7 +148,10 @@ export function deal(level, seed) {
   const rand = seeded(seed);
   const spec = LEVELS[level];
   const count = spec.rows * spec.cols;
-  const names = Object.keys(THINGS);
+  const wanted = spec.differences || DIFFERENCES;
+  // Expert shelves use only a few kinds of thing, all of them able to differ in a small way.
+  const subtle = Object.keys(THINGS).filter((name) => Object.values(THINGS[name].features).some((f) => f.kind === 'subtle'));
+  const names = spec.lookalikes ? sample(rand, subtle, spec.lookalikes) : Object.keys(THINGS);
 
   // As many different kinds of thing as possible before any kind repeats.
   const kinds = [];
@@ -148,9 +161,9 @@ export function deal(level, seed) {
     return { kind, first: look, second: { ...look } };
   });
 
-  // Pick three things that have a feature of the right kind, and change it in one picture.
+  // Pick things that have a feature of the right kind, and change it in one picture.
   const canDiffer = (cell) => Object.values(THINGS[cell.kind].features).some((feature) => spec.kinds.includes(feature.kind));
-  const chosen = sample(rand, cells.map((cell, i) => i).filter((i) => canDiffer(cells[i])), DIFFERENCES).sort((a, b) => a - b);
+  const chosen = sample(rand, cells.map((cell, i) => i).filter((i) => canDiffer(cells[i])), wanted).sort((a, b) => a - b);
   for (const i of chosen) {
     const cell = cells[i];
     const [name, feature] = pick(rand, Object.entries(THINGS[cell.kind].features).filter(([, f]) => spec.kinds.includes(f.kind)));
@@ -167,7 +180,7 @@ export function initialState() {
   return {};
 }
 
-const SHELF_NAMES = { 3: ['top', 'middle', 'bottom'], 4: ['top', 'second', 'third', 'bottom'] };
+const SHELF_NAMES = { 3: ['top', 'middle', 'bottom'], 4: ['top', 'second', 'third', 'bottom'], 5: ['top', 'second', 'middle', 'fourth', 'bottom'] };
 
 export function hints(puzzle) {
   const row = Math.floor(puzzle.differences[0] / puzzle.cols);
@@ -238,12 +251,12 @@ function pictureView(role, puzzle, actions) {
         else if (mine[i]) onlyMine += 1;
         else if (theirs[i]) onlyTheirs += 1;
       }
-      count.textContent = `Found together: ${together} of ${DIFFERENCES}`;
+      count.textContent = `Found together: ${together} of ${puzzle.differences.length}`;
       const partnerName = actions.names[partner];
       waiting.textContent = onlyMine
         ? `${partnerName} still has to tap ${onlyMine === 1 ? 'one' : onlyMine} you marked.`
         : onlyTheirs ? `${partnerName} marked ${onlyTheirs === 1 ? 'one' : onlyTheirs} you have not tapped yet.` : '';
-      if (together === DIFFERENCES && !done) {
+      if (together === puzzle.differences.length && !done) {
         done = true;
         actions.solve().then((sent) => { if (sent === false) done = false; });
       }
@@ -261,8 +274,8 @@ export const spot = {
   roleNames: { first: 'PICTURE A', second: 'PICTURE B' },
   roleArticles: { first: '', second: '' },
   roleJobs: {
-    first: 'Three things differ. Describe, then both tap.',
-    second: 'Three things differ. Describe, then both tap.',
+    first: 'Find what differs. Describe, then both tap.',
+    second: 'Find what differs. Describe, then both tap.',
   },
   solvedTitle: 'All spotted',
   deal,

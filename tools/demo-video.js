@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { chromium } = require('playwright');
+const { workOutCode, workOutWire, workOutWalk, workOutDifferences } = require('../tests/solvers.js');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || 'split-clues-demo.mp4');
@@ -167,13 +168,6 @@ async function startRecording(context, page) {
 
 // ---------- Reading each phone (the same way a person would) ----------
 
-const TWISTS = {
-  asRead: (d) => d,
-  reverse: (d) => [d[3], d[2], d[1], d[0]],
-  plusOne: (d) => d.map((n) => (n === 9 ? 0 : n + 1)),
-  swapEnds: (d) => [d[3], d[1], d[2], d[0]],
-};
-
 // How a person would say a symbol out loud: "orange cloud", "white moon facing left".
 const SAY_COLOR = { amber: 'orange', rose: 'pink', teal: 'green', cream: 'white' };
 function sayable(id) {
@@ -192,83 +186,6 @@ function directions(steps) {
   const words = runs.slice(0, 2).map((run) => `${NUMBER[run.count] || run.count} ${run.step}`);
   const text = words.join(', then ');
   return text[0].toUpperCase() + text.slice(1) + (runs.length > 2 ? '…' : '');
-}
-
-async function lockCode(lock, key) {
-  const symbols = await lock.locator('.lock .tiles .tile').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.symbol));
-  const lamp = (await lock.locator('.lamp').count()) ? await lock.locator('.lamp').getAttribute('data-lamp') : null;
-  const legend = Object.fromEntries(await key.locator('.legend__item').evaluateAll((items) => items.map((item) => [item.dataset.symbol, Number(item.dataset.digit)])));
-  let rule = 'asRead';
-  if (await key.locator('.note[data-note="rule"]').count()) rule = await key.locator('.note').getAttribute('data-rule');
-  if (await key.locator('.note[data-note="lamp"]').count()) rule = await key.locator(`.note__row[data-lamp="${lamp}"]`).getAttribute('data-rule');
-  return { code: TWISTS[rule](symbols.map((id) => legend[id])).join(''), lamp, first: sayable(symbols[0]), firstDigit: legend[symbols[0]] };
-}
-
-async function wireToCut(wiresPhone, rulebookPhone) {
-  const panel = {
-    wires: await wiresPhone.locator('.panel .wire').evaluateAll((rows) => rows.map((row) => ({ color: row.dataset.color, striped: row.dataset.striped === 'true' }))),
-    lamp: (await wiresPhone.locator('.bulb').count()) ? (await wiresPhone.locator('.bulb').getAttribute('data-lamp')) === 'true' : null,
-    plate: (await wiresPhone.locator('.plate').count()) ? Number(await wiresPhone.locator('.plate').getAttribute('data-plate')) : null,
-  };
-  const rules = await rulebookPhone.locator('.rule').evaluateAll((lines) => lines.map((line) => ({
-    kind: line.dataset.kind,
-    color: line.dataset.color || null,
-    value: line.dataset.value === undefined ? null : line.dataset.value === 'true',
-    action: line.dataset.action,
-    n: line.dataset.actionN === undefined ? null : Number(line.dataset.actionN),
-    actionColor: line.dataset.actionColor || null,
-  })));
-  const colors = panel.wires.map((wire) => wire.color);
-  const count = (color) => colors.filter((c) => c === color).length;
-  const isTrue = (rule) => ({
-    otherwise: () => true,
-    none: () => count(rule.color) === 0,
-    one: () => count(rule.color) === 1,
-    many: () => count(rule.color) >= 2,
-    top: () => colors[0] === rule.color,
-    bottom: () => colors[colors.length - 1] === rule.color,
-    striped: () => panel.wires.some((wire) => wire.striped) === rule.value,
-    lamp: () => panel.lamp === rule.value,
-    plate: () => (panel.plate % 2 === 1) === rule.value,
-  }[rule.kind]());
-  const line = rules.findIndex(isTrue);
-  const rule = rules[line];
-  let cut = panel.wires.findIndex((wire) => wire.striped);
-  if (rule.action === 'nth') cut = rule.n;
-  if (rule.action === 'firstOf') cut = colors.indexOf(rule.actionColor);
-  if (rule.action === 'lastOf') cut = colors.lastIndexOf(rule.actionColor);
-  return { cut, line };
-}
-
-const SIDES = ['up', 'right', 'down', 'left'];
-const COMPASS = ['north', 'east', 'south', 'west'];
-const SHIFT = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
-const at = (cell) => `${cell.x},${cell.y}`;
-
-async function mapRoute(mapPhone) {
-  const cells = await mapPhone.locator('.map--full .map__cell').evaluateAll((all) => all.map((cell) => ({ x: Number(cell.dataset.x), y: Number(cell.dataset.y), kind: cell.dataset.kind || '' })));
-  const size = Math.sqrt(cells.length);
-  const north = await mapPhone.locator('.rose').getAttribute('data-north');
-  const treasure = cells.find((cell) => cell.kind === 'treasure');
-  const blocked = new Set(cells.filter((cell) => cell.kind === 'bog').map(at));
-  const from = await mapPhone.locator('.map--full .map__pin').evaluate((el) => ({ x: Number(el.dataset.x), y: Number(el.dataset.y) }));
-  const cameFrom = new Map([[at(from), null]]);
-  const queue = [from];
-  while (queue.length) {
-    const here = queue.shift();
-    if (at(here) === at(treasure)) {
-      const steps = [];
-      for (let k = at(here); cameFrom.get(k); k = cameFrom.get(k).from) steps.unshift(cameFrom.get(k).side);
-      return steps.map((side) => COMPASS[(SIDES.indexOf(side) - SIDES.indexOf(north) + 4) % 4]);
-    }
-    for (const side of SIDES) {
-      const next = { x: here.x + SHIFT[side][0], y: here.y + SHIFT[side][1] };
-      if (next.x < 0 || next.y < 0 || next.x >= size || next.y >= size || blocked.has(at(next)) || cameFrom.has(at(next))) continue;
-      cameFrom.set(at(next), { from: at(here), side });
-      queue.push(next);
-    }
-  }
-  throw new Error('no route');
 }
 
 // ---------- Rough sketches for Describe and Draw (fractions of the page) ----------
@@ -441,7 +358,7 @@ const SKETCHES = {
     await pause(1800);
 
     // ----- The episode -----
-    await say('Episode 1: Find Your Way Back', 'Six clues, about 25 minutes. Either of you taps Play, and both phones follow.', 2000);
+    await say('Episode 1: Find Your Way Back', 'Six hard clues, about 35 minutes. Either of you taps Play, and both phones follow.', 2000);
     await tap(card(mark).getByRole('button', { name: 'Play' }));
     await both((frame) => until(frame, '.curtain__title', 'Find Your Way Back'));
     await say('It opens with a little story', 'Either of you taps Begin, and the timer starts.', 6000);
@@ -451,12 +368,13 @@ const SKETCHES = {
 
     // ----- Clue 1: Code Lock -----
     let roles = await holders();
-    await say('Clue 1 · Code Lock', `${NAMES.get(roles.lock)} has the LOCK: symbols and a keypad. ${NAMES.get(roles.key)} has the KEY card. Neither can open it alone.`, 6500);
+    await say('Clue 1 · Code Lock', `${NAMES.get(roles.lock)} has the LOCK: six symbols and a keypad. ${NAMES.get(roles.key)} has the KEY card, full of lookalikes.`, 6500);
     posterAt = stopRecording.elapsed() + 3;
     if (process.env.DEMO_PEEK) await page.screenshot({ path: process.env.DEMO_PEEK }); // a still, for checking the look
-    let lock = await lockCode(roles.lock, roles.key);
-    const wrong = String((Number(lock.code) + 2222) % 10000).padStart(4, '0');
-    await say('Describe, translate, type', `"First one is a ${lock.first}." "That's a ${lock.firstDigit}." Digits show on both phones.`, 1200);
+    let lock = await workOutCode(roles.lock, roles.key);
+    lock.first = sayable(lock.first);
+    const wrong = lock.code.split('').map((digit) => (Number(digit) + 2) % 10).join('');
+    await say('Describe, translate, type', `"First one is a ${lock.first}." "That's a ${lock.firstDigit}." Colour and direction both matter.`, 1200);
     await typeDigits(roles.lock, wrong.slice(0, 3));
     await pause(900);
     await typeDigits(roles.lock, wrong.slice(3));
@@ -469,7 +387,7 @@ const SKETCHES = {
     await both((frame) => until(frame, '.hints li'));
     await pause(4500);
     await closeSheets([roles.lock, roles.key]);
-    await say('Second try', 'This time they read the symbols carefully.', 400);
+    await say('Second try', 'This time they check every colour and direction, and the note on the key card.', 400);
     await typeDigits(roles.lock, lock.code);
     await tap(button(roles.lock, 'Try the code'), 600, 0);
     await both((frame) => until(frame, '.curtain__title', 'Unlocked'));
@@ -480,8 +398,8 @@ const SKETCHES = {
     await both((frame) => until(frame, '.hud__where', 'The Marsh'));
     roles = await holders();
     await say('Clue 2 · Map Directions', `The halves swap every round. ${NAMES.get(roles.map)} has the MAP. ${NAMES.get(roles.compass)} moves the marker on a blank one.`, 6500);
-    const steps = await mapRoute(roles.map);
-    await say(`"${directions(steps)}"`, 'Stepping in a bog costs a life, so the map holder steers around them.', 1000);
+    const [steps] = await workOutWalk(roles.map, roles.compass);
+    await say(`"${directions(steps)}"`, 'The map is turned, so every step means checking which way is north. A bog costs a life.', 1000);
     for (const direction of steps) await tap(button(roles.compass, `Move ${direction}`), 520, 0);
     await tap(button(roles.compass, 'Dig here'), 900, 0);
     await both((frame) => until(frame, '.curtain__title', 'Treasure found'));
@@ -492,7 +410,7 @@ const SKETCHES = {
     await both((frame) => until(frame, '.hud__where', 'The Signal Box'));
     roles = await holders();
     await say('Clue 3 · Color Wires', `${NAMES.get(roles.wires)} describes the panel. ${NAMES.get(roles.rulebook)} finds the first rule that is true.`, 6000);
-    const wire = await wireToCut(roles.wires, roles.rulebook);
+    const wire = await workOutWire(roles.wires, roles.rulebook);
     await say(`"Rule ${wire.line + 1} is true. Cut wire ${wire.cut + 1}."`, 'The rulebook phone sees which wire the cutters are on before anything is cut.', 1000);
     await tap(roles.wires.getByRole('button', { name: `Wire ${wire.cut + 1}`, exact: true }), 600, 0);
     await pause(2500);
@@ -504,9 +422,7 @@ const SKETCHES = {
     // ----- Clue 4: Spot the Difference -----
     await both((frame) => until(frame, '.hud__where', 'Two Windows'));
     await say('Clue 4 · Spot the Difference', 'The shelves look the same, but three things differ. You each see only your own.', 6000);
-    const looks = (frame) => frame.locator('.spot__cell').evaluateAll((cells) => cells.map((cell) => cell.dataset.look));
-    const [left, right] = [await looks(mark), await looks(joy)];
-    const differences = left.map((look, i) => (look === right[i] ? -1 : i)).filter((i) => i >= 0);
+    const differences = await workOutDifferences(mark, joy);
     await say('Tap it on both phones', 'Describe shelf by shelf. A difference counts once you have both tapped it.', 800);
     for (const [n, index] of differences.entries()) {
       const first = n % 2 ? joy : mark;
@@ -527,7 +443,18 @@ const SKETCHES = {
     const box = await roles.pencil.locator('.sketch__canvas').boundingBox();
     const wobble = () => (Math.random() - 0.5) * 0.012;
     let color = 'ink';
-    for (const [paint, points] of SKETCHES[subject] || SKETCHES.tree) {
+    let sketch = SKETCHES[subject];
+    if (!sketch) {
+      // Made-up shapes: a wobbly loop where each one is, in about the right colour.
+      const PAINT = { '#e5646e': 'red', '#6fa8ea': 'blue', '#f3cf62': 'yellow', '#4f9d7d': 'green' };
+      const shapes = await roles.picture.locator('.sketch__original svg > g').evaluateAll((groups) => groups.map((g) => {
+        const [x, y] = g.getAttribute('transform').match(/[\d.]+/g).map(Number);
+        const size = g.getBBox();
+        return { x, y, r: Math.max(size.width, size.height) / 2, fill: g.getAttribute('fill') };
+      }));
+      sketch = shapes.map((shape) => [PAINT[shape.fill] || 'ink', ring(shape.x / 200, shape.y / 200, (shape.r * 0.9) / 200, (shape.r * 0.9) / 200, 18)]);
+    }
+    for (const [paint, points] of sketch) {
       if (paint !== color) {
         await tap(roles.pencil.getByRole('button', { name: `Draw in ${paint}` }), 200, 150);
         color = paint;
@@ -552,9 +479,9 @@ const SKETCHES = {
     // ----- Clue 6: the last lock -----
     await both((frame) => until(frame, '.hud__where', 'The Last Door'));
     roles = await holders();
-    lock = await lockCode(roles.lock, roles.key);
-    await say('Clue 6 · The Last Door', `A lamp only ${NAMES.get(roles.lock)} can see decides which rule on ${NAMES.get(roles.key)}'s card to use.`, 6000);
-    await say(`"The lamp is ${lock.lamp}."`, 'Then the same as before: describe, translate, type.', 600);
+    lock = await workOutCode(roles.lock, roles.key);
+    await say('Clue 6 · The Last Door', `The hardest lock. Its lamp and bolts, which only ${NAMES.get(roles.lock)} can see, pick two rules on ${NAMES.get(roles.key)}'s card.`, 6500);
+    await say(`"The lamp is ${lock.lamp}, and there ${lock.bolts === 1 ? 'is one bolt' : `are ${NUMBER[lock.bolts]} bolts`}."`, 'Do the lamp rule first, then the bolt rule. Then describe, translate, type.', 1200);
     await typeDigits(roles.lock, lock.code);
     await tap(button(roles.lock, 'Try the code'), 600, 0);
     await both((frame) => until(frame, '.curtain__title', 'Unlocked'));

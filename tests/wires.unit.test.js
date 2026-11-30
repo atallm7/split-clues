@@ -17,16 +17,20 @@
     if (condition.kind === 'striped') return (panel.wires.filter((wire) => wire.striped).length > 0) === condition.value;
     if (condition.kind === 'lamp') return panel.lamp === condition.value;
     if (condition.kind === 'plate') return ([1, 3, 5, 7, 9].includes(panel.plate)) === condition.value;
+    if (condition.kind === 'at') return colors[condition.n] === condition.color;
+    if (condition.kind === 'more') return count > colors.filter((color) => color === condition.than).length;
+    if (condition.kind === 'and') return byHand(condition.a, panel) && byHand(condition.b, panel);
     throw new Error(`unknown condition ${condition.kind}`);
   }
 
   const failures = [];
   const expect = (ok, message) => { if (!ok && failures.length < 10) failures.push(message); };
-  const shape = { 1: [1, 4, 3], 2: [1, 5, 4], 3: [1, 6, 4], 4: [1, 6, 5], 5: [2, 5, 4] };
+  const shape = { 1: [1, 4, 3], 2: [1, 5, 4], 3: [1, 6, 4], 4: [1, 6, 5], 5: [2, 5, 4], 6: [1, 7, 6], 7: [3, 6, 5] };
+  const kindsSeen = new Set();
   const appliesSeen = new Set();
 
-  for (let level = 1; level <= 5; level++) {
-    for (let seed = 1; seed <= 2500; seed++) {
+  for (let level = 1; level <= 7; level++) {
+    for (let seed = 1; seed <= 2000; seed++) {
       const puzzle = deal(level, seed);
       const where = `level ${level} seed ${seed}`;
       expect(JSON.stringify(deal(level, seed)) === JSON.stringify(puzzle), `${where}: dealt differently the second time`);
@@ -58,13 +62,15 @@
         else expect(typeof panel.lamp === 'boolean' && panel.plate >= 1 && panel.plate <= 9, `${at}: lamp or plate missing`);
         if (level < 3) expect(panel.wires.every((wire) => !wire.striped), `${at}: unexpected striped wire`);
         appliesSeen.add(`${level}:${panel.applies}`);
+        if (level >= 6) panel.rules.forEach((rule) => rule.condition && kindsSeen.add(rule.condition.kind));
 
         const nudges = hints(puzzle, { stage: s });
         expect(nudges.length === 2 && nudges[1].includes(`line ${panel.applies + 1} `), `${at}: second hint does not name the true line`);
       });
     }
   }
-  for (let level = 1; level <= 5; level++) {
+  expect(['at', 'more', 'and'].every((kind) => kindsSeen.has(kind)), `expert levels only use ${[...kindsSeen]}`);
+  for (let level = 1; level <= 7; level++) {
     for (let line = 0; line < shape[level][2]; line++) expect(appliesSeen.has(`${level}:${line}`), `level ${level}: line ${line + 1} is never the true one`);
   }
 
@@ -72,5 +78,5 @@
     console.log(`  FAIL  color wires deals\n        ${failures.join('\n        ')}`);
     process.exit(1);
   }
-  console.log('  ok    12500 color wires deals are all fair and solvable');
+  console.log('  ok    14000 color wires deals are all fair and solvable');
 })().catch((error) => { console.error(error); process.exit(1); });

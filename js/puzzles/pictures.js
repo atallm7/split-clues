@@ -92,13 +92,15 @@ const SHAPES = {
 };
 const SHAPE_COLORS = { red: '#e5646e', blue: '#6fa8ea', yellow: '#f3cf62', green: '#4f9d7d' };
 
-// Five shapes on a three-by-three grid: nothing to recognise, only to describe exactly.
-function madeUp(rand) {
-  const spots = shuffled(rand, [0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 5);
+// Shapes on a grid: nothing to recognise, only to describe exactly.
+// Level 3: five shapes on a three-by-three grid. Level 4: eight on four-by-four, in three sizes.
+function madeUp(rand, count, across, sizes) {
+  const step = 200 / across;
+  const spots = shuffled(rand, Array.from({ length: across * across }, (_, i) => i)).slice(0, count);
   return spots.map((spot) => {
-    const x = 36 + (spot % 3) * 64;
-    const y = 36 + Math.floor(spot / 3) * 64;
-    const size = pick(rand, [15, 27]);
+    const x = Math.round(step / 2 + (spot % across) * step);
+    const y = Math.round(step / 2 + Math.floor(spot / across) * step);
+    const size = pick(rand, sizes);
     return `<g transform="translate(${x} ${y})" fill="${pick(rand, Object.values(SHAPE_COLORS))}">${SHAPES[pick(rand, Object.keys(SHAPES))](size)}</g>`;
   }).join('');
 }
@@ -106,7 +108,8 @@ function madeUp(rand) {
 // The picture for a level and seed: { name, svg } where svg is the inside of a 200 x 200 drawing.
 export function pictureFor(level, seed) {
   const rand = seeded(seed);
-  if (level === 3) return { name: 'shapes', svg: madeUp(rand) };
+  if (level === 3) return { name: 'shapes', svg: madeUp(rand, 5, 3, [15, 27]) };
+  if (level === 4) return { name: 'shapes', svg: madeUp(rand, 8, 4, [9, 15, 21]) };
   const set = level === 1 ? SIMPLE : SCENES;
   const name = pick(rand, Object.keys(set));
   return { name, svg: set[name] };

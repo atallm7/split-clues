@@ -7,18 +7,21 @@
 
   const failures = [];
   const expect = (ok, message) => { if (!ok && failures.length < 10) failures.push(message); };
-  const shape = { 1: [3, 3, ['bold']], 2: [3, 4, ['bold', 'subtle']], 3: [4, 4, ['subtle']] };
+  // rows, columns, kinds of difference, how many differences, how many kinds of thing (0 = any)
+  const shape = { 1: [3, 3, ['bold'], 3, 0], 2: [3, 4, ['bold', 'subtle'], 3, 0], 3: [4, 4, ['subtle'], 3, 0], 4: [4, 5, ['subtle'], 4, 8], 5: [5, 5, ['subtle'], 5, 6] };
   const featuresSeen = new Set();
   const sidesSeen = new Set();
 
-  for (let level = 1; level <= 3; level++) {
-    const [rows, cols, kinds] = shape[level];
+  for (let level = 1; level <= 5; level++) {
+    const [rows, cols, kinds, wanted, lookalikes] = shape[level];
     for (let seed = 1; seed <= 2500; seed++) {
       const puzzle = deal(level, seed);
       const where = `level ${level} seed ${seed}`;
       expect(JSON.stringify(deal(level, seed)) === JSON.stringify(puzzle), `${where}: dealt differently the second time`);
       expect(puzzle.rows === rows && puzzle.cols === cols && puzzle.cells.length === rows * cols, `${where}: wrong shelf size`);
-      expect(new Set(puzzle.cells.slice(0, Math.min(12, rows * cols)).map((cell) => cell.kind)).size === Math.min(12, rows * cols), `${where}: a kind repeats before every kind has been used`);
+      const kindCount = lookalikes || Object.keys(THINGS).length;
+      expect(new Set(puzzle.cells.map((cell) => cell.kind)).size === Math.min(kindCount, rows * cols), `${where}: ${new Set(puzzle.cells.map((cell) => cell.kind)).size} kinds of thing on the shelf`);
+      expect(new Set(puzzle.cells.slice(0, Math.min(kindCount, rows * cols)).map((cell) => cell.kind)).size === Math.min(kindCount, rows * cols), `${where}: a kind repeats before every kind has been used`);
 
       const differing = [];
       puzzle.cells.forEach((cell, i) => {
@@ -38,11 +41,12 @@
           featuresSeen.add(`${cell.kind}.${changed[0]}`);
         }
       });
-      expect(differing.length === DIFFERENCES, `${where}: ${differing.length} squares differ`);
+      expect(differing.length === wanted, `${where}: ${differing.length} squares differ`);
       expect(JSON.stringify(differing) === JSON.stringify(puzzle.differences), `${where}: the listed differences are ${puzzle.differences} but ${differing} differ`);
 
       const nudges = hints(puzzle);
-      const shelf = ['top', rows === 3 ? 'middle' : 'second', rows === 3 ? 'bottom' : 'third', 'bottom'][Math.floor(puzzle.differences[0] / cols)];
+      const names = { 3: ['top', 'middle', 'bottom'], 4: ['top', 'second', 'third', 'bottom'], 5: ['top', 'second', 'middle', 'fourth', 'bottom'] }[rows];
+      const shelf = names[Math.floor(puzzle.differences[0] / cols)];
       expect(nudges.length === 2 && nudges[1].includes(`the ${shelf} shelf`), `${where}: second hint names the wrong shelf`);
       sidesSeen.add(seed % 2);
     }
@@ -57,5 +61,5 @@
     console.log(`  FAIL  spot the difference deals\n        ${failures.join('\n        ')}`);
     process.exit(1);
   }
-  console.log('  ok    7500 spot the difference deals are all fair and solvable');
+  console.log('  ok    12500 spot the difference deals are all fair and solvable');
 })().catch((error) => { console.error(error); process.exit(1); });

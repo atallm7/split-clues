@@ -633,7 +633,8 @@ ul { list-style: none; }
 
 /* ---------- Code Lock: the boxes the digits go in ---------- */
 
-.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.slots { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 8px; }
+.slots[style*='--n:6'] { gap: 5px; }
 .slot {
   height: 44px;
   display: grid;
@@ -648,6 +649,7 @@ ul { list-style: none; }
 .slot--next { border-color: var(--amber-deep); box-shadow: 0 0 0 3px rgba(244, 184, 96, 0.35); }
 
 .slots--mirror { width: min(100%, 240px); }
+.slots--mirror[style*='--n:6'] { width: min(100%, 300px); }
 .slots--mirror .slot {
   height: 42px;
   border-color: rgba(243, 233, 218, 0.24);
@@ -668,6 +670,7 @@ ul { list-style: none; }
 }
 .lock__shackle { display: block; width: 110px; height: auto; margin-bottom: -8px; stroke: #8f84a3; }
 .lock__body {
+  position: relative;
   width: 100%;
   display: grid;
   gap: 10px;
@@ -676,7 +679,9 @@ ul { list-style: none; }
   background: linear-gradient(180deg, var(--paper) 0%, var(--paper-shade) 100%);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 14px 30px rgba(0, 0, 0, 0.35);
 }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 8px; }
+.tiles[style*='--n:6'] { gap: 5px; }
+.tiles[style*='--n:6'] .tile { border-radius: 10px; }
 
 .lock__top.is-rattling { animation: rattle 0.45s ease; }
 @keyframes rattle {
@@ -736,9 +741,14 @@ ul { list-style: none; }
 .legend { display: grid; gap: 8px 10px; }
 .legend--two { grid-template-columns: repeat(2, 1fr); }
 .legend--three { grid-template-columns: repeat(3, 1fr); }
+.legend--four { grid-template-columns: repeat(4, 1fr); gap: 6px 6px; }
 .legend__item { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .legend__item .tile { flex: none; width: 50px; border-radius: 13px; }
 .legend--three .legend__item .tile { width: 44px; }
+.legend--four .legend__item { gap: 4px; }
+.legend--four .legend__item .tile { width: 36px; border-radius: 10px; }
+.legend--four .legend__digit { font-size: 24px; }
+.legend--four .legend__equals { display: none; }
 .legend__equals { color: var(--ink-soft); font-weight: 700; }
 .legend__digit {
   color: var(--ink);
@@ -756,6 +766,32 @@ ul { list-style: none; }
 }
 .note__lead { font-weight: 700; }
 .note__row { display: flex; align-items: baseline; gap: 8px; }
+.note--steps { gap: 1px; font-size: 14px; }
+.keyside--long .keycard { padding: 13px 14px; gap: 9px; }
+.keyside--long { gap: 9px; }
+.note--steps .note__lead:not(:first-child) { margin-top: 4px; }
+
+/* Bolts on the expert lock, down its left side: count them. */
+.lock__body[data-bolts] { padding-left: 30px; }
+.bolts {
+  position: absolute;
+  left: 8px;
+  top: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+.bolt {
+  position: relative;
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e4dcee, #7d728f 75%);
+  box-shadow: 0 0 0 1.5px rgba(42, 32, 51, 0.6), 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+.bolt::after { content: ''; position: absolute; left: 3px; right: 3px; top: 6.5px; height: 2px; background: rgba(42, 32, 51, 0.7); transform: rotate(-35deg); }
 .dot {
   flex: none;
   width: 11px;
@@ -871,6 +907,8 @@ ul { list-style: none; }
 .wire.is-picked .wire__cutters { opacity: 1; transform: none; }
 
 .panel.is-sparking { animation: rattle 0.45s ease; }
+.panel[data-count='7'] .wire { min-height: 35px; }
+.panel[data-count='7'] .wire__line { height: 29px; }
 
 /* ---------- Color Wires: the RULEBOOK half ---------- */
 
@@ -952,6 +990,17 @@ ul { list-style: none; }
   background: repeating-linear-gradient(45deg, #3a3353 0 7px, #2b2542 7px 14px);
 }
 .map.is-bumped { animation: nudge 0.3s ease; }
+.map__cell { position: relative; }
+.map__order {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  color: #d2424f;
+  font: 800 11px/1 var(--font-body);
+}
+.map__cell.is-dug svg { opacity: 0.25; }
+.map__cell.is-dug::after { content: '✓'; position: absolute; color: var(--teal-deep); font: 800 15px/1 var(--font-body); }
+.map__progress { color: var(--amber); font-weight: 700; }
 
 .map__pin {
   position: absolute;
@@ -1076,6 +1125,8 @@ ul { list-style: none; }
 }
 .spot__cell.is-wrong { animation: wrong-flash 0.5s ease; }
 @keyframes wrong-flash { from { background: rgba(201, 96, 106, 0.55); } to { background: rgba(201, 96, 106, 0); } }
+.spot__shelf[style*='--rows:5'] .spot__row { margin-bottom: 4px; border-bottom-width: 5px; }
+.spot__shelf[style*='--rows:5'] { padding-top: 8px; }
 .spot__waiting { min-height: 18px; color: var(--amber); font-size: 13px; text-align: center; }
 
 /* ---------- Describe and Draw ---------- */
@@ -1494,6 +1545,10 @@ ul { list-style: none; }
   .legend__digit { font-size: 25px; }
   .note { font-size: 14px; padding-top: 8px; gap: 2px; }
   .slots--mirror .slot { height: 36px; }
+  .keyside--long .mirror { display: none; }
+  .legend--four .legend__item .tile { width: 32px; }
+  .legend--four .legend__digit { font-size: 21px; }
+  .note--steps { font-size: 13px; }
 
   .wires, .rulebook { gap: 8px; }
   .panel { padding: 7px 10px 9px; }

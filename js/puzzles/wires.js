@@ -9,6 +9,8 @@ import { seeded, shuffled, pick, whole } from '../game/random.js';
 
 export const WIRE_COLORS = ['red', 'blue', 'yellow', 'green', 'white'];
 
+const EXPERT = ['none', 'bottom', 'one', 'many', 'striped', 'lamp', 'plate', 'at', 'more', 'and'];
+
 // What each level puts on the table.
 const LEVELS = {
   1: { stages: 1, wires: 4, rules: 3, kinds: ['none', 'top', 'bottom'] },
@@ -16,6 +18,10 @@ const LEVELS = {
   3: { stages: 1, wires: 6, rules: 4, kinds: ['none', 'top', 'bottom', 'one', 'many', 'striped'], stripes: true },
   4: { stages: 1, wires: 6, rules: 5, kinds: ['none', 'bottom', 'one', 'many', 'striped', 'lamp', 'plate'], stripes: true, extras: true },
   5: { stages: 2, wires: 5, rules: 4, kinds: ['none', 'top', 'one', 'many', 'striped', 'lamp', 'plate'], stripes: true, extras: true },
+  // Expert: seven wires, and rules about a wire's place, comparisons, and two things at once.
+  6: { stages: 1, wires: 7, rules: 6, kinds: EXPERT, stripes: true, extras: true },
+  // Master: three expert panels in a row.
+  7: { stages: 3, wires: 6, rules: 5, kinds: EXPERT, stripes: true, extras: true },
 };
 
 // ---------- Rules ----------
@@ -32,6 +38,9 @@ export function holds(condition, panel) {
     case 'striped': return panel.wires.some((wire) => wire.striped) === condition.value;
     case 'lamp': return panel.lamp === condition.value;
     case 'plate': return (panel.plate % 2 === 1) === condition.value;
+    case 'at': return !!panel.wires[condition.n] && panel.wires[condition.n].color === condition.color;
+    case 'more': return count(condition.color) > count(condition.than);
+    case 'and': return holds(condition.a, panel) && holds(condition.b, panel);
     default: return false;
   }
 }
@@ -61,6 +70,13 @@ function conditionWords(condition) {
     case 'striped': return [condition.value ? 'There is a striped wire' : 'No wire is striped'];
     case 'lamp': return [condition.value ? 'The lamp is lit' : 'The lamp is dark'];
     case 'plate': return [`The number on the plate is ${condition.value ? 'odd' : 'even'}`];
+    case 'at': return [`Wire ${condition.n + 1} is `, c];
+    case 'more': return ['More ', c, ' wires than ', chip(condition.than)];
+    case 'and': {
+      const second = conditionWords(condition.b);
+      if (typeof second[0] === 'string') second[0] = second[0][0].toLowerCase() + second[0].slice(1);
+      return [...conditionWords(condition.a), ' and ', ...second];
+    }
     default: return [];
   }
 }
@@ -80,11 +96,28 @@ function actionWords(action, wireCount) {
 
 // ---------- Making a puzzle ----------
 
-function everyCondition(spec) {
+function everyCondition(spec, rand) {
   const out = [];
   for (const kind of spec.kinds) {
     if (['striped', 'lamp', 'plate'].includes(kind)) out.push({ kind, value: true }, { kind, value: false });
-    else for (const color of WIRE_COLORS) out.push({ kind, color });
+    else if (kind === 'at') {
+      for (let n = 0; n < spec.wires; n++) for (const color of WIRE_COLORS) out.push({ kind, n, color });
+    } else if (kind === 'more') {
+      for (const color of WIRE_COLORS) for (const than of WIRE_COLORS) if (color !== than) out.push({ kind, color, than });
+    } else if (kind !== 'and') {
+      for (const color of WIRE_COLORS) out.push({ kind, color });
+    }
+  }
+  // "Both of these": pairs of simpler rules about different things.
+  if (spec.kinds.includes('and')) {
+    // The two halves never mention the same colour, so a pair can never contradict itself.
+    const colorsOf = (c) => [c.color, c.than].filter(Boolean);
+    const simple = out.slice();
+    for (let i = 0; i < 70; i++) {
+      const a = pick(rand, simple);
+      const b = pick(rand, simple.filter((c) => c.kind !== a.kind && !colorsOf(c).some((color) => colorsOf(a).includes(color))));
+      out.push({ kind: 'and', a, b });
+    }
   }
   return out;
 }
@@ -98,7 +131,14 @@ function everyAction(panel) {
   return out;
 }
 
-const sameSubject = (a, b) => a.kind === b.kind && a.color === b.color;
+// Two rules about the same thing would read oddly on one page.
+function subject(c) {
+  if (c.kind === 'and') return `and:${JSON.stringify(c)}`;
+  if (c.kind === 'at') return `at:${c.n}`;
+  if (c.kind === 'more') return `more:${[c.color, c.than].sort()}`;
+  return `${c.kind}:${c.color}`;
+}
+const sameSubject = (a, b) => subject(a) === subject(b);
 
 // One panel and its page of rules. Exactly one rule is "the first that is true".
 function makeStage(rand, spec) {
@@ -115,7 +155,7 @@ function makeStage(rand, spec) {
     };
 
     const applies = whole(rand, spec.rules); // which line is the first true one
-    const pool = shuffled(rand, everyCondition(spec));
+    const pool = shuffled(rand, everyCondition(spec, rand));
     const conditions = [];
     for (let line = 0; line < spec.rules - 1; line++) {
       // Lines above the true one must be false; lines below it can be anything.
@@ -238,6 +278,7 @@ function wiresView(puzzle, actions) {
     }));
     replaceChildren(list, rows);
     panel.dataset.stage = stage;
+    panel.dataset.count = table.wires.length;
   }
 
   return {
@@ -287,6 +328,7 @@ function rulebookView(puzzle) {
       return h('li', {
         class: 'rule',
         'data-kind': c ? c.kind : 'otherwise',
+        'data-cond': JSON.stringify(c || { kind: 'otherwise' }),
         'data-color': c && c.color ? c.color : null,
         'data-value': c && c.value !== undefined ? String(c.value) : null,
         'data-action': a.kind,

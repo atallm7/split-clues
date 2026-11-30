@@ -10,7 +10,7 @@
   const expect = (ok, message) => { if (!ok && failures.length < 10) failures.push(message); };
   const used = { 1: new Set(), 2: new Set() };
 
-  for (let level = 1; level <= 3; level++) {
+  for (let level = 1; level <= 4; level++) {
     for (let seed = 1; seed <= 1500; seed++) {
       const picture = pictureFor(level, seed);
       const where = `level ${level} seed ${seed}`;
@@ -23,8 +23,9 @@
         expect(PICTURE_NAMES[level].includes(picture.name), `${where}: unknown picture ${picture.name}`);
         used[level].add(picture.name);
       } else {
+        const want = level === 3 ? 5 : 8;
         const places = picture.svg.match(/translate\(\d+ \d+\)/g) || [];
-        expect(places.length === 5 && new Set(places).size === 5, `${where}: ${places.length} shapes in ${new Set(places).size} places`);
+        expect(places.length === want && new Set(places).size === want, `${where}: ${places.length} shapes in ${new Set(places).size} places`);
       }
       const puzzle = deal(level, seed);
       expect(puzzle.picture.name === picture.name && typeof puzzle.verdict === 'string' && puzzle.verdict.length > 3, `${where}: the deal is missing its picture or verdict`);
@@ -37,5 +38,5 @@
     console.log(`  FAIL  describe and draw pictures\n        ${failures.join('\n        ')}`);
     process.exit(1);
   }
-  console.log('  ok    4500 describe and draw pictures are well formed and repeatable');
+  console.log('  ok    6000 describe and draw pictures are well formed and repeatable');
 })().catch((error) => { console.error(error); process.exit(1); });
