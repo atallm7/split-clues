@@ -84,5 +84,57 @@ EPISODES['practice-draw'] = {
   puzzles: levels('draw', 4),
 };
 
+EPISODES['practice-cipher'] = {
+  id: 'practice-cipher',
+  kind: 'practice',
+  title: 'Cipher Note',
+  blurb: 'A coded note on one phone, the way to crack it on the other. Spell the hidden word.',
+  puzzles: levels('cipher', 5),
+};
+
+EPISODES['practice-maze'] = {
+  id: 'practice-maze',
+  kind: 'practice',
+  title: 'Hidden Maze',
+  blurb: 'One of you sees the walls, the other walks the maze blind.',
+  puzzles: levels('maze', 5),
+};
+
+EPISODES['practice-dials'] = {
+  id: 'practice-dials',
+  kind: 'practice',
+  title: 'Safe Dials',
+  blurb: 'Dials ringed with symbols on one phone, the notes that say where they point on the other.',
+  puzzles: levels('dials', 5),
+};
+
+EPISODES['practice-lights'] = {
+  id: 'practice-lights',
+  kind: 'practice',
+  title: 'Light Pattern',
+  blurb: 'Flashing lights on one phone, the buttons on the other. Press them in order.',
+  puzzles: levels('lights', 5),
+};
+
+// Episode 3 is built from the newer puzzles. (Stories are listed in the order they are added.)
+EPISODES.nighttrain = {
+  id: 'nighttrain',
+  kind: 'story',
+  kicker: 'Episode 3',
+  title: 'The Night Train',
+  blurb: 'Two ends of a night train that splits in two at midnight. Six hard clues, all of the newer kinds.',
+  length: 'about 40 minutes',
+  intro: 'The night train splits in two at the border, at midnight. You boarded at opposite ends, and every door between the carriages is locked. Each clue on the way to each other is split down the middle, like everything else tonight. Talk fast.',
+  finale: 'Together at midnight',
+  puzzles: [
+    { type: 'cipher', level: 4, name: 'A Telegram', after: 'The telegram is cracked. Somewhere up ahead, the conductor knows you are coming.' },
+    { type: 'lights', level: 4, name: 'The Signal Lamp', after: 'The signal turns green, and the train rolls on into the dark.' },
+    { type: 'maze', level: 4, name: 'The Baggage Car', after: 'Out between the trunks and the crates, with the gates still clanging behind you.' },
+    { type: 'dials', level: 4, name: 'The Conductor\'s Safe', after: 'Inside the safe: the master key for every door on the train.' },
+    { type: 'cipher', level: 5, name: 'The Timetable', after: 'The timetable is plain at last: twelve minutes to the border.' },
+    { type: 'maze', level: 5, name: 'The Last Carriage', after: 'The last door slides open. It is midnight, and you are on the same side of the train.' },
+  ],
+};
+
 export const PRACTICE = Object.values(EPISODES).filter((episode) => episode.kind === 'practice');
 export const STORIES = Object.values(EPISODES).filter((episode) => episode.kind === 'story');

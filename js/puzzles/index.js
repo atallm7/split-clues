@@ -19,5 +19,9 @@ import { wires } from './wires.js';
 import { map } from './map.js';
 import { spot } from './spot.js';
 import { draw } from './draw.js';
+import { cipher } from './cipher.js';
+import { maze } from './maze.js';
+import { dials } from './dials.js';
+import { lights } from './lights.js';
 
-export const PUZZLES = { codelock, wires, map, spot, draw };
+export const PUZZLES = { codelock, wires, map, spot, draw, cipher, maze, dials, lights };

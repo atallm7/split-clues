@@ -560,15 +560,21 @@ ul { list-style: none; }
 .play.is-curtained > .screen--play { animation: none; opacity: 0; pointer-events: none; }
 
 .hud { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.hud__timer { margin-left: 8px; font-variant-numeric: tabular-nums; }
+.hud__timer { flex: none; margin-left: 8px; font-variant-numeric: tabular-nums; }
 .hud__timer:empty { display: none; }
+/* One line, always: a long chapter name is cut short before the timer is. */
 .hud__where {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
   color: var(--mist);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
+.hud__where > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .lives { display: flex; gap: 6px; }
 .life {
@@ -768,6 +774,7 @@ ul { list-style: none; }
 .note__row { display: flex; align-items: baseline; gap: 8px; }
 .note--steps { gap: 1px; font-size: 14px; }
 .keyside--long .keycard { padding: 13px 14px; gap: 9px; }
+.keyside--long .keycard { max-height: calc(100vh - 296px); max-height: calc(100dvh - 296px); overflow-y: auto; overscroll-behavior: contain; }
 .keyside--long { gap: 9px; }
 .note--steps .note__lead:not(:first-child) { margin-top: 4px; }
 
@@ -914,6 +921,8 @@ ul { list-style: none; }
 
 .rulebook { display: grid; gap: 12px; justify-items: center; }
 .rulecard { width: 100%; padding: 16px; gap: 8px; }
+/* A long expert rulebook on a small phone scrolls inside the card rather than pushing the screen down. */
+.rulecard { max-height: calc(100vh - 296px); max-height: calc(100dvh - 296px); overflow-y: auto; overscroll-behavior: contain; }
 .rulebook__label { color: var(--ink-soft); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 .rulecard__lead { color: var(--ink-soft); font-size: 14px; }
 .rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; counter-reset: rule; }
@@ -1192,6 +1201,248 @@ ul { list-style: none; }
   font-size: 21px;
   animation: fade-up 0.4s ease 1.5s both;
 }
+
+/* ---------- Cipher Note ---------- */
+
+.cipher { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cipher > .slots { width: min(100%, 300px); }
+.cipher > .slots .slot { height: 42px; }
+.note-paper { width: 100%; padding: 16px; gap: 12px; }
+.note-paper__head { color: var(--ink-soft); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.codeword { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 6px; }
+.codeword__letter {
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1.5px solid rgba(42, 32, 51, 0.2);
+  background: #fffaf0;
+  color: var(--ink);
+  font: 700 30px/1 var(--font-display);
+  font-variation-settings: 'SOFT' 100;
+}
+.lettergrid { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 5px; }
+.lettergrid__cell {
+  aspect-ratio: 1;
+  max-height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--ink);
+  font: 700 22px/1 var(--font-display);
+  font-variation-settings: 'SOFT' 100;
+}
+.lettergrid__cell--amber { background: #f6cf7f; }
+.lettergrid__cell--rose { background: #f3aeae; }
+.lettergrid__cell--teal { background: #95d6c6; }
+.stamp {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  outline: 2px dashed rgba(42, 32, 51, 0.45);
+  outline-offset: -5px;
+  transform: rotate(9deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.stamp--amber { background: #f0b443; }
+.stamp--rose { background: #e88a8a; }
+.stamp--teal { background: #5fbfa8; }
+.decoder { width: 100%; padding: 14px; gap: 8px; }
+.decoder__rule { color: var(--ink); font-size: 15px; line-height: 1.4; }
+.abc { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; }
+.abc span { padding: 3px 0; border-radius: 5px; background: rgba(42, 32, 51, 0.07); color: var(--ink); font: 700 14px/1.2 var(--font-body); text-align: center; }
+.cipher-table { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cipher-table__pair { display: flex; justify-content: center; gap: 2px; padding: 4px 0; border-radius: 6px; background: rgba(42, 32, 51, 0.07); color: var(--ink); font: 600 14px/1.2 var(--font-body); }
+.cipher-table__pair b { color: var(--amber-deep); }
+.cipher-table__pair span { color: var(--ink-soft); }
+.chip--amber { --chip: #f4b860; }
+.chip--rose { --chip: #ef9a9a; }
+.chip--teal { --chip: #7fcbb8; }
+.slots.is-nudged { animation: nudge 0.36s ease; }
+.letterboard { width: 100%; display: grid; gap: 6px; }
+.letterboard__row { display: flex; justify-content: center; gap: 4px; }
+.letterkey {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 0;
+  max-width: 34px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(243, 233, 218, 0.12);
+  color: var(--cream);
+  box-shadow: inset 0 0 0 1px rgba(243, 233, 218, 0.18);
+  font: 700 16px/1 var(--font-body);
+  cursor: pointer;
+}
+.letterkey:active { transform: scale(0.92); background: rgba(243, 233, 218, 0.25); }
+.letterkey:disabled { opacity: 0.4; }
+.letterkey--back, .letterkey--go { flex: 1.7 1 0; max-width: 58px; }
+.letterkey--go { background: linear-gradient(180deg, #f9cb80 0%, var(--amber) 100%); color: var(--ink); box-shadow: 0 2px 0 var(--amber-deep); }
+
+/* ---------- Hidden Maze ---------- */
+
+.mazeside { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mazeside .mapframe { width: min(100%, 330px, 46vh); width: min(100%, 330px, 46dvh); }
+.maze { position: relative; display: grid; grid-template-columns: repeat(var(--size), 1fr); border-radius: 8px; background: #f1e6cc; }
+.maze--walls { box-shadow: 0 0 0 3px var(--ink); }
+.maze__cell { position: relative; aspect-ratio: 1; display: grid; place-items: center; }
+.maze--blank .maze__cell { box-shadow: inset 0 0 0 0.5px rgba(42, 32, 51, 0.12); }
+.maze__cell svg { width: 72%; height: 72%; }
+.maze--walls .wall-n { border-top: 2px solid var(--ink); }
+.maze--walls .wall-e { border-right: 2px solid var(--ink); }
+.maze--walls .wall-s { border-bottom: 2px solid var(--ink); }
+.maze--walls .wall-w { border-left: 2px solid var(--ink); }
+.maze__cell[data-kind='exit'] { background: rgba(244, 184, 96, 0.35); }
+.maze__cell.is-taken svg { opacity: 0.2; }
+.maze__lock { position: absolute; right: 0; bottom: 0; width: 46%; height: 46%; }
+.maze__lock svg { width: 100%; height: 100%; }
+.maze__gate { position: absolute; z-index: 1; border-radius: 3px; background: #c9606a; box-shadow: 0 0 0 1.5px rgba(42, 32, 51, 0.5); transition: opacity 0.2s ease, background 0.2s ease; }
+.maze__gate--v { width: 7px; margin-left: -3.5px; }
+.maze__gate--h { height: 7px; margin-top: -3.5px; }
+.maze__gate.is-open { background: repeating-linear-gradient(45deg, #2f8f7a 0 4px, transparent 4px 8px); box-shadow: none; opacity: 0.8; }
+.maze__pin {
+  position: absolute;
+  z-index: 2;
+  width: calc(100% / var(--size) * 0.5);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 3px var(--ink), 0 3px 7px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  transition: left 0.22s var(--spring), top 0.22s var(--spring);
+}
+.maze__pin--b { background: var(--rose); }
+.maze.is-bumped { animation: nudge 0.3s ease; }
+.maze__status { color: var(--amber); font-weight: 700; min-height: 18px; }
+.maze__legend::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: #f4b860; }
+.maze__legend--gate::before { background: #c9606a; }
+
+/* ---------- Safe Dials ---------- */
+
+.safeside { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.safeside > .btn { width: min(100%, 330px); }
+.safe {
+  --d: 96px;
+  width: min(100%, 340px);
+  padding: 14px 12px 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #5c5572 0%, #3c3650 100%);
+  box-shadow: inset 0 0 0 2px rgba(243, 233, 218, 0.12), 0 14px 30px rgba(0, 0, 0, 0.4);
+}
+.safe--4 { --d: 92px; }
+.safe.is-rattling { animation: rattle 0.45s ease; }
+.plate-door {
+  width: 52px;
+  height: 34px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1.5px rgba(42, 32, 51, 0.35), 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+.plate-door--brass { background: linear-gradient(180deg, #edcb7a, #b98b33); }
+.plate-door--silver { background: linear-gradient(180deg, #eeeef4, #9ea2b3); }
+.plate-door .tile { width: 26px; height: 26px; background: transparent; color: var(--ink); }
+.safe__dials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; justify-items: center; }
+.safe--4 .safe__dials { grid-template-columns: repeat(2, 1fr); row-gap: 10px; }
+.dial { display: grid; justify-items: center; gap: 6px; }
+.dial__face {
+  position: relative;
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  background: radial-gradient(circle, #f7ecd8 0%, #e2d0b0 100%);
+  box-shadow: inset 0 0 0 3px rgba(42, 32, 51, 0.25), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.dial__ring { position: absolute; inset: 0; transform: rotate(var(--spin, 0deg)); transition: transform 0.35s var(--spring); }
+.dial__symbol {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--d) * 0.25);
+  height: calc(var(--d) * 0.25);
+  margin: calc(var(--d) * -0.125);
+  transform: rotate(var(--turn)) translateY(calc(var(--d) * -0.35)) rotate(calc(-1 * var(--turn) - var(--spin, 0deg)));
+  transition: transform 0.35s var(--spring);
+}
+.dial__symbol .tile { width: 100%; height: 100%; border-radius: 50%; }
+.dial__pointer { position: absolute; z-index: 2; top: -7px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top: 11px solid #c9606a; border-bottom: 0; }
+.dial__label { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-soft); font: 800 14px/1 var(--font-body); }
+.dial__turns { display: flex; gap: 6px; }
+.dial__turn {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 42px;
+  height: 32px;
+  margin: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(243, 233, 218, 0.14);
+  color: var(--cream);
+  font: 700 18px/1 var(--font-body);
+  cursor: pointer;
+}
+.dial__turn:active { transform: scale(0.92); background: rgba(243, 233, 218, 0.28); }
+.tile--inline { display: inline-grid; width: 22px; height: 22px; margin: 0 1px; vertical-align: -6px; border-radius: 6px; }
+.dials-notes { display: flex; flex-direction: column; align-items: center; }
+.dialcard { width: 100%; padding: 16px; gap: 10px; }
+/* Long notes on a small phone scroll inside the card rather than pushing the screen down. */
+.dialcard { max-height: calc(100vh - 256px); max-height: calc(100dvh - 256px); overflow-y: auto; overscroll-behavior: contain; }
+.dialnotes { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.dialnote { display: grid; grid-template-columns: 48px 1fr; gap: 6px; align-items: baseline; color: var(--ink); font-size: 14px; line-height: 1.35; }
+.dialnote__dial { color: var(--amber-deep); font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.dialnote__text { display: grid; gap: 2px; }
+.dialnote__ask { font-weight: 700; }
+.dialnote__branch b { color: var(--ink-soft); }
+.dialnote .tile--inline { width: 20px; height: 20px; vertical-align: -5px; }
+
+/* ---------- Light Pattern ---------- */
+
+.lightside { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.lightside > .btn { width: min(100%, 330px); }
+.lightside.is-rattling .presses { animation: rattle 0.45s ease; }
+.lamp-card { width: min(100%, 300px, 44vh); width: min(100%, 300px, 44dvh); padding: 14px; }
+.lamps { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
+.lamp-cell {
+  --c: #f4b860;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0.5;
+  box-shadow: inset 0 -4px 0 rgba(42, 32, 51, 0.2);
+  transition: opacity 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+.lamp-cell--rose { --c: #ef9a9a; }
+.lamp-cell--teal { --c: #7fcbb8; }
+.lamp-cell--blue { --c: #6fa8ea; }
+.lamp-cell.is-lit { opacity: 1; transform: scale(1.08); box-shadow: 0 0 22px 6px var(--c); }
+.wiring { width: 100%; padding: 14px; gap: 6px; color: var(--ink); font-size: 15px; line-height: 1.4; }
+.presses { width: min(100%, 290px, 38vh); width: min(100%, 290px, 38dvh); display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
+.press {
+  -webkit-appearance: none;
+  appearance: none;
+  aspect-ratio: 1;
+  margin: 0;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(243, 233, 218, 0.12);
+  box-shadow: inset 0 0 0 2px rgba(243, 233, 218, 0.25), 0 3px 0 rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+.press:active { transform: scale(0.93); }
+.press--amber { background: #f4b860; }
+.press--rose { background: #ef9a9a; }
+.press--teal { background: #7fcbb8; }
+.press--blue { background: #6fa8ea; }
+.press.is-pressed { animation: press-flash 0.35s ease; }
+@keyframes press-flash { from { box-shadow: 0 0 0 4px var(--cream), 0 0 20px rgba(243, 233, 218, 0.8); } }
 
 /* ---------- The room's list of things to play ---------- */
 
@@ -1549,6 +1800,24 @@ ul { list-style: none; }
   .legend--four .legend__item .tile { width: 32px; }
   .legend--four .legend__digit { font-size: 21px; }
   .note--steps { font-size: 13px; }
+  .codeword__letter { height: 46px; font-size: 26px; }
+  .lettergrid__cell { max-height: 44px; font-size: 19px; }
+  .note-paper, .decoder { padding: 12px; gap: 8px; }
+  .letterkey { height: 38px; }
+  .letterboard { gap: 5px; }
+  .cipher, .lightside, .safeside, .mazeside { gap: 8px; }
+  .abc span { padding: 2px 0; font-size: 13px; }
+  .safe { --d: 84px; padding: 10px 10px 8px; }
+  .safe--4 { --d: 74px; }
+  .plate-door { margin-bottom: 6px; height: 30px; }
+  .dial__turn { height: 28px; }
+  .lamp-card { padding: 12px; }
+  .presses { gap: 8px; }
+  .wiring { padding: 11px; font-size: 14px; }
+  .lamps { gap: 8px; }
+  .dialnote { font-size: 13px; line-height: 1.3; }
+  .dialcard__lead { display: none; }
+  .dialcard { padding: 12px; }
 
   .wires, .rulebook { gap: 8px; }
   .panel { padding: 7px 10px 9px; }
@@ -1567,6 +1836,14 @@ ul { list-style: none; }
   .mapframe { padding: 6px; }
   .dpad { grid-template-rows: repeat(3, 32px); }
   .map__key { font-size: 12px; }
+}
+
+/* ---------- The narrowest phones ---------- */
+
+@media (max-width: 340px) {
+  .dialnote { grid-template-columns: 40px 1fr; gap: 4px; font-size: 13px; line-height: 1.3; }
+  .dialnote__dial { font-size: 11px; }
+  .dialcard { padding: 12px; }
 }
 
 /* ---------- Motion preferences ---------- */

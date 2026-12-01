@@ -27,7 +27,7 @@ import { PUZZLES } from '../puzzles/index.js';
 import { newSeed } from './random.js';
 import { randomId } from '../util.js';
 
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 export const LIVES = 3;
 
 const TIME = { '.sv': 'timestamp' }; // the database swaps this for its own clock
